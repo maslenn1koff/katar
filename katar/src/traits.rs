@@ -171,8 +171,8 @@ pub trait MaskSimd: Copy + Sync + Send + 'static {
     fn all(self) -> bool;
 }
 
-/// Simd trait.
-pub trait Simd: Copy + Sync + Send + 'static {
+/// Base SIMD trait.
+pub trait SimdBase: Copy + Sync + Send + 'static {
     type m8: MaskSimd;
     type m16: MaskSimd;
     type m32: MaskSimd;
@@ -184,8 +184,11 @@ pub trait Simd: Copy + Sync + Send + 'static {
     const b64_lanes: usize;
 }
 
+/// Simd trait.
+pub trait Simd: FloatSimd + IntegerSimd {}
+
 /// Float operations trait.
-pub trait FloatSimd: Simd {
+pub trait FloatSimd: SimdBase {
     type f32: Copy + Sync + Send + 'static;
     type f64: Copy + Sync + Send + 'static;
 
@@ -217,7 +220,7 @@ pub trait FloatSimd: Simd {
 }
 
 /// Integer operations trait.
-pub trait IntegerSimd: Simd {
+pub trait IntegerSimd: SimdBase {
     type u8: Copy + Sync + Send + 'static;
     type u16: Copy + Sync + Send + 'static;
     type u32: Copy + Sync + Send + 'static;

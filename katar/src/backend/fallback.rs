@@ -1,4 +1,4 @@
-use crate::traits::{FloatSimd, IntegerSimd, MaskSimd, Simd};
+use crate::traits::{FloatSimd, IntegerSimd, MaskSimd, Simd, SimdBase};
 use core::ops::{Add, Div, Mul, Neg, Sub};
 
 macro_rules! define_io_ops {
@@ -471,7 +471,7 @@ impl<const LANES: usize> MaskSimd for ScalarMask<LANES> {
 #[derive(Clone, Copy)]
 pub struct Scalar;
 
-impl Simd for Scalar {
+impl SimdBase for Scalar {
     type m8 = ScalarMask<16>;
     type m16 = ScalarMask<8>;
     type m32 = ScalarMask<4>;
@@ -482,6 +482,8 @@ impl Simd for Scalar {
     const b32_lanes: usize = 4;
     const b64_lanes: usize = 2;
 }
+
+impl Simd for Scalar {}
 
 impl FloatSimd for Scalar {
     type f32 = [f32; Self::b32_lanes];
