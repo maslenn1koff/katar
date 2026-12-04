@@ -144,9 +144,9 @@ macro_rules! define_simd_lane_ops {
 macro_rules! define_bitman_ops {
     ($ty:ident) => {
         paste::paste! {
-            fn [<count_ones_ $ty>](self, a: Self::$ty) -> Self::u32;
-            fn [<leading_zeros_ $ty>](self, a: Self::$ty) -> Self::u32;
-            fn [<trailing_zeros_ $ty>](self, a: Self::$ty) -> Self::u32;
+            fn [<count_ones_ $ty>](self, a: Self::$ty) -> Self::$ty;
+            fn [<leading_zeros_ $ty>](self, a: Self::$ty) -> Self::$ty;
+            fn [<trailing_zeros_ $ty>](self, a: Self::$ty) -> Self::$ty;
         }
     };
 }
@@ -256,14 +256,14 @@ pub trait IntegerSimd: Simd {
     define_simd_unary_ops!(i32, bitnot, abs, neg);
     define_simd_unary_ops!(i64, bitnot, abs, neg);
 
-    #[rustfmt::skip] define_simd_binary_ops!(u8, add, sub ,mul, min, max, bitand, bitor, bitxor, bitandnot, avg_round, saturating_add, saturating_sub, shlv, shrv);
-    #[rustfmt::skip] define_simd_binary_ops!(i8, add, sub, mul, min, max, bitand, bitor, bitxor, bitandnot, avg_round, saturating_add, saturating_sub, shlv, shrv);
-    #[rustfmt::skip] define_simd_binary_ops!(u16, add, sub, mul, min, max, bitand, bitor, bitxor, bitandnot, saturating_add, avg_round, saturating_sub, shlv, shrv);
-    #[rustfmt::skip] define_simd_binary_ops!(i16, add, sub, mul, min, max, bitand, bitor, bitxor, bitandnot, saturating_add, avg_round, saturating_sub, shlv, shrv);
-    #[rustfmt::skip] define_simd_binary_ops!(u32, add, sub, mul, min, max, bitand, bitor, bitxor, bitandnot, saturating_add, avg_round, saturating_sub, shlv, shrv);
-    #[rustfmt::skip] define_simd_binary_ops!(i32, add, sub, mul, min, max, bitand, bitor, bitxor, bitandnot, saturating_add, avg_round, saturating_sub, shlv, shrv);
-    #[rustfmt::skip] define_simd_binary_ops!(u64, add, sub, mul, min, max, bitand, bitor, bitxor, bitandnot, saturating_add, avg_round, saturating_sub, shlv, shrv);
-    #[rustfmt::skip] define_simd_binary_ops!(i64, add, sub, mul, min, max, bitand, bitor, bitxor, bitandnot, saturating_add, avg_round, saturating_sub, shlv, shrv);
+    #[rustfmt::skip]    define_simd_binary_ops!(u8, add, sub ,mul, min, max, bitand, bitor, bitxor, bitandnot, avg_round, saturating_add, saturating_sub, shlv, shrv);
+    #[rustfmt::skip]    define_simd_binary_ops!(i8, add, sub, mul, min, max, bitand, bitor, bitxor, bitandnot, avg_round, saturating_add, saturating_sub, shlv, shrv);
+    #[rustfmt::skip]    define_simd_binary_ops!(u16, add, sub, mul, min, max, bitand, bitor, bitxor, bitandnot, saturating_add, avg_round, saturating_sub, shlv, shrv);
+    #[rustfmt::skip]    define_simd_binary_ops!(i16, add, sub, mul, min, max, bitand, bitor, bitxor, bitandnot, saturating_add, avg_round, saturating_sub, shlv, shrv);
+    #[rustfmt::skip]    define_simd_binary_ops!(u32, add, sub, mul, min, max, bitand, bitor, bitxor, bitandnot, saturating_add, avg_round, saturating_sub, shlv, shrv);
+    #[rustfmt::skip]    define_simd_binary_ops!(i32, add, sub, mul, min, max, bitand, bitor, bitxor, bitandnot, saturating_add, avg_round, saturating_sub, shlv, shrv);
+    #[rustfmt::skip]    define_simd_binary_ops!(u64, add, sub, mul, min, max, bitand, bitor, bitxor, bitandnot, saturating_add, avg_round, saturating_sub, shlv, shrv);
+    #[rustfmt::skip]    define_simd_binary_ops!(i64, add, sub, mul, min, max, bitand, bitor, bitxor, bitandnot, saturating_add, avg_round, saturating_sub, shlv, shrv);
 
     define_simd_compare_ops!(u8, m8, eq, ne, lt, le, gt, ge);
     define_simd_compare_ops!(i8, m8, eq, ne, lt, le, gt, ge);
