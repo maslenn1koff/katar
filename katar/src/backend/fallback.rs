@@ -120,12 +120,12 @@ macro_rules! define_wrapping_reduce_ops {
 
             #[inline(always)]
             fn [<reduce_min_ $ty>](self, a: Self::$ty) -> $ty {
-                a.into_iter().fold(0, |acc, x| acc.min(x))
+                a.into_iter().reduce(|a, b| a.min(b)).unwrap()
             }
 
             #[inline(always)]
             fn [<reduce_max_ $ty>](self, a: Self::$ty) -> $ty {
-                a.into_iter().fold(0, |acc, x| acc.max(x))
+                a.into_iter().reduce(|a, b| a.max(b)).unwrap()
             }
         }
     };

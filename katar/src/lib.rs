@@ -54,3 +54,37 @@ impl SimdContext {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{SimdContext, SimdOp};
+    use crate::traits::Simd;
+
+    struct Answer;
+
+    impl SimdOp for Answer {
+        type Result = u32;
+
+        fn call<S: Simd>(self, _simd: S) -> Self::Result {
+            42
+        }
+    }
+
+    struct FallbackLanes;
+
+    impl SimdOp for FallbackLanes {
+        type Result = [usize; 4];
+
+        fn call<S: Simd>(self, _simd: S) -> Self::Result {
+            [S::b8_lanes, S::b16_lanes, S::b32_lanes, S::b64_lanes]
+        }
+    }
+
+    #[test]
+    fn simd_context_dispatches() {
+        assert_eq!(SimdContext::new().dispatch(Answer), 42);
+        assert_eq!(SimdContext::default().dispatch(Answer), 42);
+        assert_eq!(SimdContext::with_fallback().dispatch(Answer), 42);
+        assert_eq!(SimdContext::with_fallback().dispatch(FallbackLanes), [16, 8, 4, 2]);
+    }
+}
