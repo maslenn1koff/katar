@@ -1,7 +1,4 @@
-use crate::{
-    SimdOp,
-    traits::{FloatSimd, IntegerSimd, MaskSimd, Simd},
-};
+use crate::traits::{FloatSimd, IntegerSimd, MaskSimd, Simd};
 #[cfg(target_arch = "x86")]
 use core::arch::x86::*;
 #[cfg(target_arch = "x86_64")]
@@ -2946,7 +2943,7 @@ impl IntegerSimd for Sse2 {
         self.store_u64(&mut data, a);
         self.store_u64(&mut shifts, b);
         for i in 0..2 {
-            let shift = shifts[i] as u64;
+            let shift = shifts[i];
             data[i] = if shift >= 64 { 0 } else { data[i].wrapping_shl(shift as u32) };
         }
         self.load_u64(&data)
@@ -2959,7 +2956,7 @@ impl IntegerSimd for Sse2 {
         self.store_u64(&mut data, a);
         self.store_u64(&mut shifts, b);
         for i in 0..2 {
-            let shift = shifts[i] as u64;
+            let shift = shifts[i];
             data[i] = if shift >= 64 { 0 } else { data[i] >> shift as u32 };
         }
         self.load_u64(&data)
@@ -2990,7 +2987,7 @@ impl IntegerSimd for Sse2 {
         self.store_u64(&mut idx, indices);
         let mut out = [0u64; 2];
         for i in 0..2 {
-            let index = idx[i] as u64;
+            let index = idx[i];
             if index < 2 {
                 out[i] = data[index as usize];
             }
@@ -3008,7 +3005,7 @@ impl IntegerSimd for Sse2 {
         self.store_u64(&mut idx, indices);
         let mut out = [0u64; 2];
         for i in 0..2 {
-            let index = idx[i] as u64;
+            let index = idx[i];
             out[i] = if index < 2 {
                 lo_data[index as usize]
             } else if index < 4 {
@@ -3092,7 +3089,7 @@ impl IntegerSimd for Sse2 {
         self.store_u64(&mut idx, indices);
         let mut out = [0i64; 2];
         for i in 0..2 {
-            let index = idx[i] as u64;
+            let index = idx[i];
             if index < 2 {
                 out[i] = data[index as usize];
             }
@@ -3110,7 +3107,7 @@ impl IntegerSimd for Sse2 {
         self.store_u64(&mut idx, indices);
         let mut out = [0i64; 2];
         for i in 0..2 {
-            let index = idx[i] as u64;
+            let index = idx[i];
             out[i] = if index < 2 {
                 lo_data[index as usize]
             } else if index < 4 {

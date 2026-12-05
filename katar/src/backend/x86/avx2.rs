@@ -1,7 +1,4 @@
-use crate::{
-    SimdOp,
-    traits::{FloatSimd, IntegerSimd, MaskSimd, Simd},
-};
+use crate::traits::{FloatSimd, IntegerSimd, MaskSimd, Simd};
 #[cfg(target_arch = "x86")]
 use core::arch::x86::*;
 #[cfg(target_arch = "x86_64")]
@@ -2906,7 +2903,7 @@ impl IntegerSimd for Avx2Fma {
         self.store_u64(&mut idx, indices);
         let mut out = [0u64; 4];
         for i in 0..4 {
-            let index = idx[i] as u64;
+            let index = idx[i];
             if index < 4 {
                 out[i] = data[index as usize];
             }
@@ -2924,7 +2921,7 @@ impl IntegerSimd for Avx2Fma {
         self.store_u64(&mut idx, indices);
         let mut out = [0u64; 4];
         for i in 0..4 {
-            let index = idx[i] as u64;
+            let index = idx[i];
             out[i] = if index < 4 {
                 lo_data[index as usize]
             } else if index < 8 {
@@ -3004,7 +3001,7 @@ impl IntegerSimd for Avx2Fma {
         self.store_u64(&mut idx, indices);
         let mut out = [0i64; 4];
         for i in 0..4 {
-            let index = idx[i] as u64;
+            let index = idx[i];
             if index < 4 {
                 out[i] = data[index as usize];
             }
@@ -3022,7 +3019,7 @@ impl IntegerSimd for Avx2Fma {
         self.store_u64(&mut idx, indices);
         let mut out = [0i64; 4];
         for i in 0..4 {
-            let index = idx[i] as u64;
+            let index = idx[i];
             out[i] = if index < 4 {
                 lo_data[index as usize]
             } else if index < 8 {

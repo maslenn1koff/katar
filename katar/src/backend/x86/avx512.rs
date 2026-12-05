@@ -1,7 +1,4 @@
-use crate::{
-    SimdOp,
-    traits::{FloatSimd, IntegerSimd, MaskSimd, Simd},
-};
+use crate::traits::{FloatSimd, IntegerSimd, MaskSimd, Simd};
 #[cfg(target_arch = "x86")]
 use core::arch::x86::*;
 #[cfg(target_arch = "x86_64")]
