@@ -1,0 +1,122 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="960" viewBox="0 0 1600 960" role="img" aria-labelledby="title description">
+  <title id="title">Katar benchmark results</title>
+  <desc id="description">Hand-drawn style comparison of median ascii_lowercase and dot runtimes for Katar, Pulp, and fearless_simd across five input sizes on a shared logarithmic nanosecond scale.</desc>
+  <style>
+    .ink { fill: #243746; }
+    .muted { fill: #657783; }
+    .grid { stroke: #dce5e4; stroke-width: 1.4; stroke-dasharray: 3 7; }
+    .axis { fill: none; stroke: #526873; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+    .katar { stroke: #178f8a; }
+    .pulp { stroke: #e78347; }
+    .fearless { stroke: #8065b2; }
+    text { font-family: "Comic Sans MS", "Chalkboard", "Trebuchet MS", sans-serif; }
+  </style>
+  <rect width="1600" height="960" fill="#fbf8ef"/>
+  <path d="M56 42 C350 35 702 47 1012 39 S1454 44 1541 38" fill="none" stroke="#e6d9bb" stroke-width="2"/>
+
+  <text x="78" y="100" class="ink" font-size="46" font-weight="700" letter-spacing="0.5">Katar vs Pulp vs fearless_simd</text>
+  <text x="80" y="142" class="muted" font-size="20">KATAR · SIMD BENCHMARKS</text>
+  <text x="1515" y="96" text-anchor="end" class="muted" font-size="18">Intel Core i5-12600H · AVX2 + FMA</text>
+  <path d="M79 164 C295 160 473 168 650 162" fill="none" stroke="#e78347" stroke-width="4" stroke-linecap="round"/>
+
+  <text x="86" y="210" class="ink" font-size="29" font-weight="700">ASCII lowercase</text>
+  <text x="86" y="237" class="muted" font-size="16">Median runtime · lower is faster</text>
+  <text x="786" y="210" class="ink" font-size="29" font-weight="700">Dot product</text>
+  <text x="786" y="237" class="muted" font-size="16">Median runtime · lower is faster</text>
+
+  <!-- Left chart: ascii_lowercase -->
+  <g aria-label="ASCII lowercase median runtime chart">
+    <path d="M149 265 C275 263 523 266 651 264" class="grid"/>
+    <path d="M149 307 C278 305 525 308 651 306" class="grid"/>
+    <path d="M149 373 C278 371 525 374 651 372" class="grid"/>
+    <path d="M149 446 C278 444 525 447 651 445" class="grid"/>
+    <path d="M149 512 C278 510 525 513 651 511" class="grid"/>
+    <path d="M149 585 C278 583 525 586 651 584" class="grid"/>
+    <path d="M149 652 C278 650 525 653 651 651" class="grid"/>
+    <path d="M149 260 C147 350 152 491 149 665" class="axis"/>
+    <path d="M149 665 C302 667 510 663 651 666" class="axis"/>
+    <text x="133" y="270" text-anchor="end" class="muted" font-size="14">6,000</text>
+    <text x="133" y="312" text-anchor="end" class="muted" font-size="14">3,000</text>
+    <text x="133" y="378" text-anchor="end" class="muted" font-size="14">1,000</text>
+    <text x="133" y="451" text-anchor="end" class="muted" font-size="14">300</text>
+    <text x="133" y="517" text-anchor="end" class="muted" font-size="14">100</text>
+    <text x="133" y="590" text-anchor="end" class="muted" font-size="14">30</text>
+    <text x="133" y="657" text-anchor="end" class="muted" font-size="14">10</text>
+    <text x="150" y="693" text-anchor="middle" class="muted" font-size="15">256</text>
+    <text x="275" y="693" text-anchor="middle" class="muted" font-size="15">4,096</text>
+    <text x="400" y="693" text-anchor="middle" class="muted" font-size="15">16,384</text>
+    <text x="525" y="693" text-anchor="middle" class="muted" font-size="15">32,768</text>
+    <text x="650" y="693" text-anchor="middle" class="muted" font-size="15">65,536</text>
+    <text x="400" y="724" text-anchor="middle" class="muted" font-size="16">Input length</text>
+    <text x="89" y="465" transform="rotate(-90 89 465)" text-anchor="middle" class="muted" font-size="15">Nanoseconds · log scale</text>
+
+    <path d="M150 530.0 L275 459.7 L400 377.1 L525 337.7 L650 298.0" fill="none" class="fearless" stroke-width="3.5" stroke-dasharray="9 7" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M150 604.8 L275 464.4 L400 380.5 L525 340.4 L650 299.5" fill="none" class="pulp" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M150 604.0 L275 464.2 L400 381.6 L525 342.0 L650 300.7" fill="none" class="katar" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    <g fill="#8065b2" stroke="#fbf8ef" stroke-width="2">
+      <path d="M150 524 L156 530 L150 536 L144 530 Z"/><path d="M275 453.7 L281 459.7 L275 465.7 L269 459.7 Z"/><path d="M400 371.1 L406 377.1 L400 383.1 L394 377.1 Z"/><path d="M525 331.7 L531 337.7 L525 343.7 L519 337.7 Z"/><path d="M650 292 L656 298 L650 304 L644 298 Z"/>
+    </g>
+    <g fill="#e78347" stroke="#fbf8ef" stroke-width="2">
+      <circle cx="150" cy="604.8" r="5"/><circle cx="275" cy="464.4" r="5"/><circle cx="400" cy="380.5" r="5"/><circle cx="525" cy="340.4" r="5"/><circle cx="650" cy="299.5" r="5"/>
+    </g>
+    <g fill="#178f8a" stroke="#fbf8ef" stroke-width="2">
+      <circle cx="150" cy="604.0" r="3.5"/><circle cx="275" cy="464.2" r="3.5"/><circle cx="400" cy="381.6" r="3.5"/><circle cx="525" cy="342.0" r="3.5"/><circle cx="650" cy="300.7" r="3.5"/>
+    </g>
+  </g>
+
+  <!-- Right chart: dot -->
+  <g aria-label="Dot product median runtime chart">
+    <path d="M849 265 C975 263 1223 266 1351 264" class="grid"/>
+    <path d="M849 307 C978 305 1225 308 1351 306" class="grid"/>
+    <path d="M849 373 C978 371 1225 374 1351 372" class="grid"/>
+    <path d="M849 446 C978 444 1225 447 1351 445" class="grid"/>
+    <path d="M849 512 C978 510 1225 513 1351 511" class="grid"/>
+    <path d="M849 585 C978 583 1225 586 1351 584" class="grid"/>
+    <path d="M849 652 C978 650 1225 653 1351 651" class="grid"/>
+    <path d="M849 260 C847 350 852 491 849 665" class="axis"/>
+    <path d="M849 665 C1002 667 1210 663 1351 666" class="axis"/>
+    <text x="833" y="270" text-anchor="end" class="muted" font-size="14">6,000</text>
+    <text x="833" y="312" text-anchor="end" class="muted" font-size="14">3,000</text>
+    <text x="833" y="378" text-anchor="end" class="muted" font-size="14">1,000</text>
+    <text x="833" y="451" text-anchor="end" class="muted" font-size="14">300</text>
+    <text x="833" y="517" text-anchor="end" class="muted" font-size="14">100</text>
+    <text x="833" y="590" text-anchor="end" class="muted" font-size="14">30</text>
+    <text x="833" y="657" text-anchor="end" class="muted" font-size="14">10</text>
+    <text x="850" y="693" text-anchor="middle" class="muted" font-size="15">256</text>
+    <text x="975" y="693" text-anchor="middle" class="muted" font-size="15">4,096</text>
+    <text x="1100" y="693" text-anchor="middle" class="muted" font-size="15">16,384</text>
+    <text x="1225" y="693" text-anchor="middle" class="muted" font-size="15">32,768</text>
+    <text x="1350" y="693" text-anchor="middle" class="muted" font-size="15">65,536</text>
+    <text x="1100" y="724" text-anchor="middle" class="muted" font-size="16">Input length</text>
+    <text x="789" y="465" transform="rotate(-90 789 465)" text-anchor="middle" class="muted" font-size="15">Nanoseconds · log scale</text>
+
+    <path d="M850 593.2 L975 410.9 L1100 385.4 L1225 325.5 L1350 269.6" fill="none" class="fearless" stroke-width="3.5" stroke-dasharray="9 7" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M850 651.7 L975 484.3 L1100 386.8 L1225 327.8 L1350 269.6" fill="none" class="pulp" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M850 644.0 L975 484.1 L1100 386.7 L1225 326.4 L1350 269.8" fill="none" class="katar" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    <g fill="#8065b2" stroke="#fbf8ef" stroke-width="2">
+      <path d="M850 587.2 L856 593.2 L850 599.2 L844 593.2 Z"/><path d="M975 404.9 L981 410.9 L975 416.9 L969 410.9 Z"/><path d="M1100 379.4 L1106 385.4 L1100 391.4 L1094 385.4 Z"/><path d="M1225 319.5 L1231 325.5 L1225 331.5 L1219 325.5 Z"/><path d="M1350 263.6 L1356 269.6 L1350 275.6 L1344 269.6 Z"/>
+    </g>
+    <g fill="#e78347" stroke="#fbf8ef" stroke-width="2">
+      <circle cx="850" cy="651.7" r="5"/><circle cx="975" cy="484.3" r="5"/><circle cx="1100" cy="386.8" r="5"/><circle cx="1225" cy="327.8" r="5"/><circle cx="1350" cy="269.6" r="5"/>
+    </g>
+    <g fill="#178f8a" stroke="#fbf8ef" stroke-width="2">
+      <circle cx="850" cy="644.0" r="3.5"/><circle cx="975" cy="484.1" r="3.5"/><circle cx="1100" cy="386.7" r="3.5"/><circle cx="1225" cy="326.4" r="3.5"/><circle cx="1350" cy="269.8" r="3.5"/>
+    </g>
+  </g>
+
+  <path d="M80 764 C423 759 748 766 1076 761 S1439 766 1521 762" fill="none" stroke="#e6d9bb" stroke-width="2"/>
+  <g font-size="19" class="ink">
+    <path d="M378 815 L438 815" fill="none" class="katar" stroke-width="4" stroke-linecap="round"/>
+    <circle cx="408" cy="815" r="5" fill="#178f8a"/>
+    <text x="451" y="822">katar</text>
+    <path d="M590 815 L650 815" fill="none" class="pulp" stroke-width="4" stroke-linecap="round"/>
+    <circle cx="620" cy="815" r="5" fill="#e78347"/>
+    <text x="663" y="822">pulp</text>
+    <path d="M789 815 L849 815" fill="none" class="fearless" stroke-width="3.5" stroke-dasharray="9 7" stroke-linecap="round"/>
+    <path d="M819 809 L825 815 L819 821 L813 815 Z" fill="#8065b2"/>
+    <text x="862" y="822">fearless_simd</text>
+  </g>
+  <text x="800" y="870" text-anchor="middle" class="muted" font-size="16">Median values from the benchmark report · both charts share the same logarithmic scale</text>
+  <path d="M63 916 C344 910 582 919 800 914 S1280 920 1538 913" fill="none" stroke="#e6d9bb" stroke-width="2"/>
+  <path d="M1500 183 l7 -13 l7 13 l13 2 l-10 8 l3 13 l-13 -7 l-11 7 l3 -13 l-10 -8 Z" fill="none" stroke="#e78347" stroke-width="2" stroke-linejoin="round"/>
+</svg>

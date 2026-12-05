@@ -1,3 +1,98 @@
+//! Portable SIMD for Rust with runtime CPU feature dispatch.
+//!
+//! `katar` lets you write a vectorized kernel once, generically over the
+//! [`traits::Simd`] trait, and run it on the best instruction set available on
+//! the current CPU. A single implementation is compiled for SSE2, SSE4.1,
+//! AVX2 + FMA, AVX-512 (opt-in), NEON and WebAssembly SIMD, with a scalar
+//! fallback for every other target.
+//!
+//! The crate is `no_std` and performs no dynamic allocation.
+//!
+//! # Quick start
+//!
+//! Implement [`SimdOp`] for a type that owns or borrows the data, then dispatch
+//! it with a [`SimdContext`]:
+//!
+//! ```rust
+//! use katar::prelude::*;
+//!
+//! struct AddOne<'a>(&'a mut [f32]);
+//!
+//! impl SimdOp for AddOne<'_> {
+//!     type Result = ();
+//!
+//!     #[inline(always)]
+//!     fn call<S: Simd>(self, simd: S) {
+//!         let one = simd.splat_f32(1.0);
+//!         let mut chunks = self.0.chunks_exact_mut(S::f32_lanes);
+//!
+//!         for chunk in &mut chunks {
+//!             let value = unsafe { simd.load_unchecked_f32(chunk) };
+//!             let result = simd.add_f32(value, one);
+//!             unsafe { simd.store_unchecked_f32(chunk, result) };
+//!         }
+//!
+//!         for value in chunks.into_remainder() {
+//!             *value += 1.0;
+//!         }
+//!     }
+//! }
+//!
+//! let mut data = [1.0, 2.0, 3.0, 4.0, 5.0];
+//! SimdContext::new().dispatch(AddOne(&mut data));
+//! assert_eq!(data, [2.0, 3.0, 4.0, 5.0, 6.0]);
+//! ```
+//!
+//! # How it works
+//!
+//! - [`SimdOp`] describes one operation; its `call` method is generic over the
+//!   SIMD backend.
+//! - [`SimdContext`] detects the available CPU features once and stores the
+//!   chosen backend. [`SimdContext::dispatch`] enters the corresponding
+//!   `#[target_feature]` function and calls the operation there.
+//! - [`traits::Simd`] combines [`traits::FloatSimd`] and
+//!   [`traits::IntegerSimd`]. Every backend implements the same traits, so one
+//!   kernel compiles for all of them. Use `S::f32_lanes`, `S::b8_lanes` and the
+//!   other associated constants instead of assuming a vector width.
+//! - [`utils`] contains helpers such as [`utils::chunks_simd_f32`] that split a
+//!   slice into complete SIMD blocks and return the scalar tail.
+//!
+//! # Backends
+//!
+//! | Backend | Target | `f32` lanes | `u8` lanes |
+//! | --- | --- | ---: | ---: |
+//! | AVX-512 / AVX-512EX | x86 / x86-64, `avx512` feature | 16 | 64 |
+//! | AVX2 + FMA | x86 / x86-64 | 8 | 32 |
+//! | SSE4.1 | x86 / x86-64 | 4 | 16 |
+//! | SSE2 | x86 / x86-64 | 4 | 16 |
+//! | NEON | AArch64 | 4 | 16 |
+//! | WASM SIMD128 | wasm32 with `simd128` | 4 | 16 |
+//! | Scalar fallback | any target | 4 | 16 |
+//!
+//! [`SimdContext::new`] selects the best usable backend. To pin a specific
+//! backend, use the `with_*` constructors.
+//!
+//! # Feature flags
+//!
+//! - `avx512` — compiles the AVX-512 and AVX-512EX backends. Disabled by
+//!   default; the backend is still selected only when the CPU supports it.
+//!
+//! # Safety
+//!
+//! Only the `load_unchecked_*` and `store_unchecked_*` methods are `unsafe`;
+//! they require the slice to contain at least the backend's lane count. The
+//! checked `load_*` and `store_*` variants assert the length. Backend dispatch
+//! is safe because a trampoline is called only after its CPU features have
+//! been detected.
+//!
+//! Floating-point results can differ between backends: `mul_add` may be fused
+//! or not, and reductions may round in a different order. Compare results with
+//! an appropriate tolerance rather than bit-for-bit equality.
+//!
+//! # Minimum supported Rust version
+//!
+//! Rust 1.89 or newer (edition 2024).
+
 #![no_std]
 #![allow(non_camel_case_types, non_upper_case_globals)]
 
