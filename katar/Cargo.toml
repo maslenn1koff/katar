@@ -12,3 +12,21 @@ core_detect = "1"
 [features]
 default = []
 avx512 = []
+
+[dev-dependencies]
+criterion = "0.8"
+fearless_simd = "1.3"
+pulp = "0.22"
+
+[[bench]]
+name = "ascii"
+harness = false
+
+[[bench]]
+name = "dot"
+harness = false
+
+[profile.bench]
+lto = "fat"
+codegen-units = 1
+debug = true
