@@ -176,6 +176,29 @@ impl SimdContext {
             Backend::ScalarFallback => op.call(backend::fallback::Scalar),
         }
     }
+
+    /// Returns the current backend.
+    pub fn backend(self) -> &'static str {
+        match self.backend {
+            #[cfg(feature = "avx512")]
+            #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+            Backend::Avx512 => "AVX-512",
+            #[cfg(feature = "avx512")]
+            #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+            Backend::Avx512Ex => "AVX-512EX",
+            #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+            Backend::Avx2Fma => "AVX2+FMA",
+            #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+            Backend::Sse4_1 => "SSE4.1",
+            #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+            Backend::Sse2 => "SSE2",
+            #[cfg(target_arch = "aarch64")]
+            Backend::Neon => "NEON",
+            #[cfg(all(target_arch = "wasm32", target_feature = "simd128"))]
+            Backend::Wasm32 => "WASM32",
+            Backend::ScalarFallback => "FALLBACK",
+        }
+    }
 }
 
 #[cfg(test)]
