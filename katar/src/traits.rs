@@ -171,29 +171,22 @@ pub trait MaskSimd: Copy + Sync + Send + 'static {
     fn all(self) -> bool;
 }
 
-/// Base SIMD trait.
-pub trait SimdBase: Copy + Sync + Send + 'static {
-    type m8: MaskSimd;
-    type m16: MaskSimd;
-    type m32: MaskSimd;
-    type m64: MaskSimd;
-
-    const b8_lanes: usize;
-    const b16_lanes: usize;
-    const b32_lanes: usize;
-    const b64_lanes: usize;
-}
-
 /// Simd trait.
 pub trait Simd: FloatSimd + IntegerSimd {}
 
 /// Float operations trait.
-pub trait FloatSimd: SimdBase {
+pub trait FloatSimd: Copy + Sync + Send + 'static {
     type f32: Copy + Sync + Send + 'static;
     type f64: Copy + Sync + Send + 'static;
 
-    define_io_ops!(f32, b32_lanes);
-    define_io_ops!(f64, b64_lanes);
+    type mf32: MaskSimd;
+    type mf64: MaskSimd;
+
+    const f32_lanes: usize;
+    const f64_lanes: usize;
+
+    define_io_ops!(f32, f32_lanes);
+    define_io_ops!(f64, f64_lanes);
 
     define_simd_unary_ops!(f32, abs, neg, sqrt, bitnot);
     define_simd_unary_ops!(f64, abs, neg, sqrt, bitnot);
@@ -207,20 +200,20 @@ pub trait FloatSimd: SimdBase {
     define_simd_reduce_ops!(f32, sum, max, min);
     define_simd_reduce_ops!(f64, sum, max, min);
 
-    define_simd_compare_ops!(f32, m32, eq, ne, lt, le, gt, ge);
-    define_simd_compare_ops!(f64, m64, eq, ne, lt, le, gt, ge);
+    define_simd_compare_ops!(f32, mf32, eq, ne, lt, le, gt, ge);
+    define_simd_compare_ops!(f64, mf64, eq, ne, lt, le, gt, ge);
 
     define_simd_lane_ops!(f32);
     define_simd_lane_ops!(f64);
 
     /// Per lane: `mask ? a : b`.
-    fn select_f32(self, mask: Self::m32, a: Self::f32, b: Self::f32) -> Self::f32;
+    fn select_f32(self, mask: Self::mf32, a: Self::f32, b: Self::f32) -> Self::f32;
     /// Per lane: `mask ? a : b`.
-    fn select_f64(self, mask: Self::m64, a: Self::f64, b: Self::f64) -> Self::f64;
+    fn select_f64(self, mask: Self::mf64, a: Self::f64, b: Self::f64) -> Self::f64;
 }
 
 /// Integer operations trait.
-pub trait IntegerSimd: SimdBase {
+pub trait IntegerSimd: Copy + Sync + Send + 'static {
     type u8: Copy + Sync + Send + 'static;
     type u16: Copy + Sync + Send + 'static;
     type u32: Copy + Sync + Send + 'static;
@@ -230,6 +223,16 @@ pub trait IntegerSimd: SimdBase {
     type i16: Copy + Sync + Send + 'static;
     type i32: Copy + Sync + Send + 'static;
     type i64: Copy + Sync + Send + 'static;
+
+    type m8: MaskSimd;
+    type m16: MaskSimd;
+    type m32: MaskSimd;
+    type m64: MaskSimd;
+
+    const b8_lanes: usize;
+    const b16_lanes: usize;
+    const b32_lanes: usize;
+    const b64_lanes: usize;
 
     define_io_ops!(u8, b8_lanes);
     define_io_ops!(i8, b8_lanes);
