@@ -2,7 +2,7 @@ use criterion::{BatchSize, BenchmarkId, Criterion, criterion_group, criterion_ma
 use katar::prelude::*;
 use std::hint::black_box;
 
-const LENS: [usize; 3] = [256, 4_096, 65_536];
+const LENS: [usize; 5] = [256, 4 * 1024, 16 * 1024, 32 * 1024, 64 * 1024];
 
 struct KatarLowercase<'a>(&'a mut [u8]);
 
