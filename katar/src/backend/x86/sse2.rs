@@ -912,13 +912,11 @@ impl IntegerSimd for Sse2 {
 
     #[inline(always)]
     fn count_ones_u8(self, a: Self::u8) -> Self::u8 {
-        let mut input = [0u8; 16];
-        self.store_u8(&mut input, a);
-        let mut output = [0u8; 16];
-        for (dst, src) in output.iter_mut().zip(input.iter()) {
-            *dst = src.count_ones() as u8;
+        unsafe {
+            let x = _mm_sub_epi8(a, _mm_and_si128(_mm_srli_epi16(a, 1), _mm_set1_epi8(0x55)));
+            let x = _mm_add_epi8(_mm_and_si128(x, _mm_set1_epi8(0x33)), _mm_and_si128(_mm_srli_epi16(x, 2), _mm_set1_epi8(0x33)));
+            _mm_add_epi8(_mm_and_si128(x, _mm_set1_epi8(0x0F)), _mm_and_si128(_mm_srli_epi16(x, 4), _mm_set1_epi8(0x0F)))
         }
-        self.load_u8(&output)
     }
 
     #[inline(always)]
@@ -928,13 +926,12 @@ impl IntegerSimd for Sse2 {
 
     #[inline(always)]
     fn count_ones_u16(self, a: Self::u16) -> Self::u16 {
-        let mut input = [0u16; 8];
-        self.store_u16(&mut input, a);
-        let mut output = [0u16; 8];
-        for (dst, src) in output.iter_mut().zip(input.iter()) {
-            *dst = src.count_ones() as u16;
+        unsafe {
+            let x = _mm_sub_epi8(a, _mm_and_si128(_mm_srli_epi16(a, 1), _mm_set1_epi8(0x55)));
+            let x = _mm_add_epi8(_mm_and_si128(x, _mm_set1_epi8(0x33)), _mm_and_si128(_mm_srli_epi16(x, 2), _mm_set1_epi8(0x33)));
+            let x = _mm_add_epi8(_mm_and_si128(x, _mm_set1_epi8(0x0F)), _mm_and_si128(_mm_srli_epi16(x, 4), _mm_set1_epi8(0x0F)));
+            _mm_add_epi16(_mm_and_si128(x, _mm_set1_epi16(0x00FF)), _mm_srli_epi16(x, 8))
         }
-        self.load_u16(&output)
     }
 
     #[inline(always)]
@@ -944,13 +941,13 @@ impl IntegerSimd for Sse2 {
 
     #[inline(always)]
     fn count_ones_u32(self, a: Self::u32) -> Self::u32 {
-        let mut input = [0u32; 4];
-        self.store_u32(&mut input, a);
-        let mut output = [0u32; 4];
-        for (dst, src) in output.iter_mut().zip(input.iter()) {
-            *dst = src.count_ones();
+        unsafe {
+            let x = _mm_sub_epi8(a, _mm_and_si128(_mm_srli_epi16(a, 1), _mm_set1_epi8(0x55)));
+            let x = _mm_add_epi8(_mm_and_si128(x, _mm_set1_epi8(0x33)), _mm_and_si128(_mm_srli_epi16(x, 2), _mm_set1_epi8(0x33)));
+            let x = _mm_add_epi8(_mm_and_si128(x, _mm_set1_epi8(0x0F)), _mm_and_si128(_mm_srli_epi16(x, 4), _mm_set1_epi8(0x0F)));
+            let x = _mm_add_epi16(_mm_and_si128(x, _mm_set1_epi16(0x00FF)), _mm_srli_epi16(x, 8));
+            _mm_add_epi32(_mm_and_si128(x, _mm_set1_epi32(0x0000FFFF)), _mm_srli_epi32(x, 16))
         }
-        self.load_u32(&output)
     }
 
     #[inline(always)]
@@ -960,13 +957,14 @@ impl IntegerSimd for Sse2 {
 
     #[inline(always)]
     fn count_ones_u64(self, a: Self::u64) -> Self::u64 {
-        let mut input = [0u64; 2];
-        self.store_u64(&mut input, a);
-        let mut output = [0u64; 2];
-        for (dst, src) in output.iter_mut().zip(input.iter()) {
-            *dst = src.count_ones() as u64;
+        unsafe {
+            let x = _mm_sub_epi8(a, _mm_and_si128(_mm_srli_epi16(a, 1), _mm_set1_epi8(0x55)));
+            let x = _mm_add_epi8(_mm_and_si128(x, _mm_set1_epi8(0x33)), _mm_and_si128(_mm_srli_epi16(x, 2), _mm_set1_epi8(0x33)));
+            let x = _mm_add_epi8(_mm_and_si128(x, _mm_set1_epi8(0x0F)), _mm_and_si128(_mm_srli_epi16(x, 4), _mm_set1_epi8(0x0F)));
+            let x = _mm_add_epi16(_mm_and_si128(x, _mm_set1_epi16(0x00FF)), _mm_srli_epi16(x, 8));
+            let x = _mm_add_epi32(_mm_and_si128(x, _mm_set1_epi32(0x0000FFFF)), _mm_srli_epi32(x, 16));
+            _mm_add_epi64(_mm_and_si128(x, _mm_set1_epi64x(0x00000000FFFFFFFF)), _mm_srli_epi64(x, 32))
         }
-        self.load_u64(&output)
     }
 
     #[inline(always)]
@@ -1040,13 +1038,8 @@ impl IntegerSimd for Sse2 {
 
     #[inline(always)]
     fn trailing_zeros_u8(self, a: Self::u8) -> Self::u8 {
-        let mut input = [0u8; 16];
-        self.store_u8(&mut input, a);
-        let mut output = [0u8; 16];
-        for (dst, src) in output.iter_mut().zip(input.iter()) {
-            *dst = src.trailing_zeros() as u8;
-        }
-        self.load_u8(&output)
+        let low = self.bitand_u8(a, self.sub_u8(self.splat_u8(0), a));
+        self.count_ones_u8(self.sub_u8(low, self.splat_u8(1)))
     }
 
     #[inline(always)]
@@ -1056,13 +1049,8 @@ impl IntegerSimd for Sse2 {
 
     #[inline(always)]
     fn trailing_zeros_u16(self, a: Self::u16) -> Self::u16 {
-        let mut input = [0u16; 8];
-        self.store_u16(&mut input, a);
-        let mut output = [0u16; 8];
-        for (dst, src) in output.iter_mut().zip(input.iter()) {
-            *dst = src.trailing_zeros() as u16;
-        }
-        self.load_u16(&output)
+        let low = self.bitand_u16(a, self.sub_u16(self.splat_u16(0), a));
+        self.count_ones_u16(self.sub_u16(low, self.splat_u16(1)))
     }
 
     #[inline(always)]
@@ -1072,13 +1060,8 @@ impl IntegerSimd for Sse2 {
 
     #[inline(always)]
     fn trailing_zeros_u32(self, a: Self::u32) -> Self::u32 {
-        let mut input = [0u32; 4];
-        self.store_u32(&mut input, a);
-        let mut output = [0u32; 4];
-        for (dst, src) in output.iter_mut().zip(input.iter()) {
-            *dst = src.trailing_zeros();
-        }
-        self.load_u32(&output)
+        let low = self.bitand_u32(a, self.sub_u32(self.splat_u32(0), a));
+        self.count_ones_u32(self.sub_u32(low, self.splat_u32(1)))
     }
 
     #[inline(always)]
@@ -1088,13 +1071,8 @@ impl IntegerSimd for Sse2 {
 
     #[inline(always)]
     fn trailing_zeros_u64(self, a: Self::u64) -> Self::u64 {
-        let mut input = [0u64; 2];
-        self.store_u64(&mut input, a);
-        let mut output = [0u64; 2];
-        for (dst, src) in output.iter_mut().zip(input.iter()) {
-            *dst = src.trailing_zeros() as u64;
-        }
-        self.load_u64(&output)
+        let low = self.bitand_u64(a, self.sub_u64(self.splat_u64(0), a));
+        self.count_ones_u64(self.sub_u64(low, self.splat_u64(1)))
     }
 
     #[inline(always)]
@@ -1574,38 +1552,29 @@ impl IntegerSimd for Sse2 {
 
     #[inline(always)]
     fn mul_u64(self, a: Self::u64, b: Self::u64) -> Self::u64 {
-        let mut x = [0u64; 2];
-        let mut y = [0u64; 2];
-        self.store_u64(&mut x, a);
-        self.store_u64(&mut y, b);
-        for (dst, src) in x.iter_mut().zip(y.iter()) {
-            *dst = dst.wrapping_mul(*src);
+        unsafe {
+            let a_hi = _mm_srli_epi64(a, 32);
+            let b_hi = _mm_srli_epi64(b, 32);
+            let lo = _mm_mul_epu32(a, b);
+            let cross = _mm_add_epi64(_mm_mul_epu32(a_hi, b), _mm_mul_epu32(a, b_hi));
+            _mm_add_epi64(lo, _mm_slli_epi64(cross, 32))
         }
-        self.load_u64(&x)
     }
 
     #[inline(always)]
     fn min_u64(self, a: Self::u64, b: Self::u64) -> Self::u64 {
-        let mut x = [0u64; 2];
-        let mut y = [0u64; 2];
-        self.store_u64(&mut x, a);
-        self.store_u64(&mut y, b);
-        for (dst, src) in x.iter_mut().zip(y.iter()) {
-            *dst = (*dst).min(*src);
+        unsafe {
+            let mask = self.gt_u64(a, b).0;
+            _mm_or_si128(_mm_and_si128(mask, b), _mm_andnot_si128(mask, a))
         }
-        self.load_u64(&x)
     }
 
     #[inline(always)]
     fn max_u64(self, a: Self::u64, b: Self::u64) -> Self::u64 {
-        let mut x = [0u64; 2];
-        let mut y = [0u64; 2];
-        self.store_u64(&mut x, a);
-        self.store_u64(&mut y, b);
-        for (dst, src) in x.iter_mut().zip(y.iter()) {
-            *dst = (*dst).max(*src);
+        unsafe {
+            let mask = self.gt_u64(a, b).0;
+            _mm_or_si128(_mm_and_si128(mask, a), _mm_andnot_si128(mask, b))
         }
-        self.load_u64(&x)
     }
 
     #[inline(always)]
@@ -1675,38 +1644,29 @@ impl IntegerSimd for Sse2 {
 
     #[inline(always)]
     fn mul_i64(self, a: Self::i64, b: Self::i64) -> Self::i64 {
-        let mut x = [0i64; 2];
-        let mut y = [0i64; 2];
-        self.store_i64(&mut x, a);
-        self.store_i64(&mut y, b);
-        for (dst, src) in x.iter_mut().zip(y.iter()) {
-            *dst = dst.wrapping_mul(*src);
+        unsafe {
+            let a_hi = _mm_srli_epi64(a, 32);
+            let b_hi = _mm_srli_epi64(b, 32);
+            let lo = _mm_mul_epu32(a, b);
+            let cross = _mm_add_epi64(_mm_mul_epu32(a_hi, b), _mm_mul_epu32(a, b_hi));
+            _mm_add_epi64(lo, _mm_slli_epi64(cross, 32))
         }
-        self.load_i64(&x)
     }
 
     #[inline(always)]
     fn min_i64(self, a: Self::i64, b: Self::i64) -> Self::i64 {
-        let mut x = [0i64; 2];
-        let mut y = [0i64; 2];
-        self.store_i64(&mut x, a);
-        self.store_i64(&mut y, b);
-        for (dst, src) in x.iter_mut().zip(y.iter()) {
-            *dst = (*dst).min(*src);
+        unsafe {
+            let mask = self.gt_i64(a, b).0;
+            _mm_or_si128(_mm_and_si128(mask, b), _mm_andnot_si128(mask, a))
         }
-        self.load_i64(&x)
     }
 
     #[inline(always)]
     fn max_i64(self, a: Self::i64, b: Self::i64) -> Self::i64 {
-        let mut x = [0i64; 2];
-        let mut y = [0i64; 2];
-        self.store_i64(&mut x, a);
-        self.store_i64(&mut y, b);
-        for (dst, src) in x.iter_mut().zip(y.iter()) {
-            *dst = (*dst).max(*src);
+        unsafe {
+            let mask = self.gt_i64(a, b).0;
+            _mm_or_si128(_mm_and_si128(mask, a), _mm_andnot_si128(mask, b))
         }
-        self.load_i64(&x)
     }
 
     #[inline(always)]
@@ -1952,11 +1912,13 @@ impl IntegerSimd for Sse2 {
 
     #[inline(always)]
     fn eq_u64(self, a: Self::u64, b: Self::u64) -> Self::m64 {
-        let mut x = [0u64; 2];
-        let mut y = [0u64; 2];
-        self.store_u64(&mut x, a);
-        self.store_u64(&mut y, b);
-        unsafe { Sse2MaskI64(_mm_set_epi64x(if x[1] == y[1] { -1 } else { 0 }, if x[0] == y[0] { -1 } else { 0 })) }
+        unsafe {
+            let a_hi = _mm_srli_epi64(a, 32);
+            let b_hi = _mm_srli_epi64(b, 32);
+            let hi_eq = _mm_cmpeq_epi32(a_hi, b_hi);
+            let lo_eq = _mm_cmpeq_epi32(a, b);
+            Sse2MaskI64(_mm_shuffle_epi32(_mm_and_si128(hi_eq, lo_eq), 0b10_10_00_00))
+        }
     }
 
     #[inline(always)]
@@ -1976,11 +1938,15 @@ impl IntegerSimd for Sse2 {
 
     #[inline(always)]
     fn gt_u64(self, a: Self::u64, b: Self::u64) -> Self::m64 {
-        let mut x = [0u64; 2];
-        let mut y = [0u64; 2];
-        self.store_u64(&mut x, a);
-        self.store_u64(&mut y, b);
-        unsafe { Sse2MaskI64(_mm_set_epi64x(if x[1] > y[1] { -1 } else { 0 }, if x[0] > y[0] { -1 } else { 0 })) }
+        unsafe {
+            let sign = _mm_set1_epi32(i32::MIN);
+            let a_hi = _mm_srli_epi64(a, 32);
+            let b_hi = _mm_srli_epi64(b, 32);
+            let hi_gt = _mm_cmpgt_epi32(_mm_xor_si128(a_hi, sign), _mm_xor_si128(b_hi, sign));
+            let hi_eq = _mm_cmpeq_epi32(a_hi, b_hi);
+            let lo_gt = _mm_cmpgt_epi32(_mm_xor_si128(a, sign), _mm_xor_si128(b, sign));
+            Sse2MaskI64(_mm_shuffle_epi32(_mm_or_si128(hi_gt, _mm_and_si128(hi_eq, lo_gt)), 0b10_10_00_00))
+        }
     }
 
     #[inline(always)]
@@ -1990,11 +1956,7 @@ impl IntegerSimd for Sse2 {
 
     #[inline(always)]
     fn eq_i64(self, a: Self::i64, b: Self::i64) -> Self::m64 {
-        let mut x = [0i64; 2];
-        let mut y = [0i64; 2];
-        self.store_i64(&mut x, a);
-        self.store_i64(&mut y, b);
-        unsafe { Sse2MaskI64(_mm_set_epi64x(if x[1] == y[1] { -1 } else { 0 }, if x[0] == y[0] { -1 } else { 0 })) }
+        self.eq_u64(a, b)
     }
 
     #[inline(always)]
@@ -2014,11 +1976,10 @@ impl IntegerSimd for Sse2 {
 
     #[inline(always)]
     fn gt_i64(self, a: Self::i64, b: Self::i64) -> Self::m64 {
-        let mut x = [0i64; 2];
-        let mut y = [0i64; 2];
-        self.store_i64(&mut x, a);
-        self.store_i64(&mut y, b);
-        unsafe { Sse2MaskI64(_mm_set_epi64x(if x[1] > y[1] { -1 } else { 0 }, if x[0] > y[0] { -1 } else { 0 })) }
+        unsafe {
+            let sign = _mm_set1_epi64x(i64::MIN);
+            self.gt_u64(_mm_xor_si128(a, sign), _mm_xor_si128(b, sign))
+        }
     }
 
     #[inline(always)]
@@ -2028,42 +1989,41 @@ impl IntegerSimd for Sse2 {
 
     #[inline(always)]
     fn shl_u8(self, a: Self::u8, n: u32) -> Self::u8 {
-        let mut data = [0u8; 16];
-        self.store_u8(&mut data, a);
-        for value in data.iter_mut() {
-            *value = if n >= 8 { 0 } else { value.wrapping_shl(n) };
+        unsafe {
+            if n >= 8 {
+                return _mm_setzero_si128();
+            }
+            let mask = _mm_set1_epi16((0x00FFu16 | (0xFF00u16 << n)) as i16);
+            _mm_and_si128(_mm_sll_epi16(a, _mm_cvtsi32_si128(n as i32)), mask)
         }
-        self.load_u8(&data)
     }
 
     #[inline(always)]
     fn shr_u8(self, a: Self::u8, n: u32) -> Self::u8 {
-        let mut data = [0u8; 16];
-        self.store_u8(&mut data, a);
-        for value in data.iter_mut() {
-            *value = if n >= 8 { 0 } else { *value >> n };
+        unsafe {
+            if n >= 8 {
+                return _mm_setzero_si128();
+            }
+            let mask = _mm_set1_epi16((0xFF00u16 | (0xFFu16 >> n)) as i16);
+            _mm_and_si128(_mm_srl_epi16(a, _mm_cvtsi32_si128(n as i32)), mask)
         }
-        self.load_u8(&data)
     }
 
     #[inline(always)]
     fn shl_i8(self, a: Self::i8, n: u32) -> Self::i8 {
-        let mut data = [0i8; 16];
-        self.store_i8(&mut data, a);
-        for value in data.iter_mut() {
-            *value = if n >= 8 { 0 } else { value.wrapping_shl(n) };
-        }
-        self.load_i8(&data)
+        self.shl_u8(a, n)
     }
 
     #[inline(always)]
     fn shr_i8(self, a: Self::i8, n: u32) -> Self::i8 {
-        let mut data = [0i8; 16];
-        self.store_i8(&mut data, a);
-        for value in data.iter_mut() {
-            *value = if n >= 8 { if *value < 0 { -1 } else { 0 } } else { *value >> n };
+        unsafe {
+            let sign = _mm_cmpgt_epi8(_mm_setzero_si128(), a);
+            if n >= 8 {
+                return sign;
+            }
+            let fill = _mm_and_si128(sign, _mm_set1_epi8((0xFFu16 << (8 - n)) as u8 as i8));
+            _mm_or_si128(self.shr_u8(a, n), fill)
         }
-        self.load_i8(&data)
     }
     #[inline(always)]
     fn shl_u16(self, a: Self::u16, n: u32) -> Self::u16 {
