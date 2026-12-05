@@ -1,7 +1,4 @@
-use crate::{
-    SimdOp,
-    traits::{FloatSimd, IntegerSimd, MaskSimd, Simd},
-};
+use crate::traits::{FloatSimd, IntegerSimd, MaskSimd, Simd};
 use core::arch::aarch64::*;
 
 #[derive(Copy, Clone, Debug)]
