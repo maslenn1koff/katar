@@ -1,4 +1,4 @@
-use crate::traits::{FloatSimd, IntegerSimd, MaskSimd, Simd, SimdBase};
+use crate::traits::{FloatSimd, IntegerSimd, MaskSimd, Simd};
 use core::ops::{Add, Div, Mul, Neg, Sub};
 
 macro_rules! define_io_ops {
@@ -471,26 +471,20 @@ impl<const LANES: usize> MaskSimd for ScalarMask<LANES> {
 #[derive(Clone, Copy)]
 pub struct Scalar;
 
-impl SimdBase for Scalar {
-    type m8 = ScalarMask<16>;
-    type m16 = ScalarMask<8>;
-    type m32 = ScalarMask<4>;
-    type m64 = ScalarMask<2>;
-
-    const b8_lanes: usize = 16;
-    const b16_lanes: usize = 8;
-    const b32_lanes: usize = 4;
-    const b64_lanes: usize = 2;
-}
-
 impl Simd for Scalar {}
 
 impl FloatSimd for Scalar {
-    type f32 = [f32; Self::b32_lanes];
-    type f64 = [f64; Self::b64_lanes];
+    type f32 = [f32; Self::f32_lanes];
+    type f64 = [f64; Self::f64_lanes];
 
-    define_io_ops!(f32, Self::b32_lanes);
-    define_io_ops!(f64, Self::b64_lanes);
+    type mf32 = ScalarMask<4>;
+    type mf64 = ScalarMask<2>;
+
+    const f32_lanes: usize = 4;
+    const f64_lanes: usize = 2;
+
+    define_io_ops!(f32, Self::f32_lanes);
+    define_io_ops!(f64, Self::f64_lanes);
 
     define_unary_ops!(f32, abs, neg);
     define_unary_ops!(f64, abs, neg);
@@ -514,17 +508,17 @@ impl FloatSimd for Scalar {
     define_reduce_ops!(f32);
     define_reduce_ops!(f64);
 
-    define_extract_and_insert_ops!(f32, b32_lanes);
-    define_extract_and_insert_ops!(f64, b64_lanes);
+    define_extract_and_insert_ops!(f32, f32_lanes);
+    define_extract_and_insert_ops!(f64, f64_lanes);
 
     define_bit_ops!(f32);
     define_bit_ops!(f64);
 
-    define_compare_ops!(f32, m32);
-    define_compare_ops!(f64, m64);
+    define_compare_ops!(f32, mf32);
+    define_compare_ops!(f64, mf64);
 
-    define_select_op!(f32, m32);
-    define_select_op!(f64, m64);
+    define_select_op!(f32, mf32);
+    define_select_op!(f64, mf64);
 }
 
 impl IntegerSimd for Scalar {
@@ -539,6 +533,16 @@ impl IntegerSimd for Scalar {
 
     type u64 = [u64; Self::b64_lanes];
     type i64 = [i64; Self::b64_lanes];
+
+    type m8 = ScalarMask<16>;
+    type m16 = ScalarMask<8>;
+    type m32 = ScalarMask<4>;
+    type m64 = ScalarMask<2>;
+
+    const b8_lanes: usize = 16;
+    const b16_lanes: usize = 8;
+    const b32_lanes: usize = 4;
+    const b64_lanes: usize = 2;
 
     define_io_ops!(u8, Self::b8_lanes);
     define_io_ops!(i8, Self::b8_lanes);

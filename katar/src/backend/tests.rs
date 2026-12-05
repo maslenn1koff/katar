@@ -41,8 +41,8 @@ int_vec_helpers!(i32, b32_lanes, load_i32, store_i32);
 int_vec_helpers!(u64, b64_lanes, load_u64, store_u64);
 int_vec_helpers!(i64, b64_lanes, load_i64, store_i64);
 
-float_vec_helpers!(f32, b32_lanes, load_f32, store_f32);
-float_vec_helpers!(f64, b64_lanes, load_f64, store_f64);
+float_vec_helpers!(f32, f32_lanes, load_f32, store_f32);
+float_vec_helpers!(f64, f64_lanes, load_f64, store_f64);
 
 macro_rules! check_int_io {
     ($simd:expr, $s:ident, $ty:ident, $lanes:ident, $load:ident, $store:ident, $splat:ident) => {{
@@ -80,8 +80,8 @@ fn test_int_io<S: IntegerSimd>(simd: S) {
 }
 
 fn test_float_io<S: FloatSimd>(simd: S) {
-    check_float_io!(simd, S, f32, b32_lanes, load_f32, store_f32, splat_f32);
-    check_float_io!(simd, S, f64, b64_lanes, load_f64, store_f64, splat_f64);
+    check_float_io!(simd, S, f32, f32_lanes, load_f32, store_f32, splat_f32);
+    check_float_io!(simd, S, f64, f64_lanes, load_f64, store_f64, splat_f64);
 }
 
 fn test_int_bitwise<S: IntegerSimd>(simd: S) {
@@ -352,7 +352,7 @@ fn test_int_widen_narrow<S: IntegerSimd>(simd: S) {
 }
 
 fn test_float_arithmetic<S: FloatSimd>(simd: S) {
-    let lanes32 = S::b32_lanes;
+    let lanes32 = S::f32_lanes;
     let values: Vec<f32> = (1..=lanes32).map(|i| i as f32).collect();
     let a = load_f32(simd, &values);
     let b = load_f32(simd, &values);
@@ -371,7 +371,7 @@ fn test_float_arithmetic<S: FloatSimd>(simd: S) {
     let squares: Vec<f32> = (1..=lanes32).map(|i| (i * i) as f32).collect();
     assert_eq!(store_f32(simd, simd.sqrt_f32(load_f32(simd, &squares))), values);
 
-    let lanes64 = S::b64_lanes;
+    let lanes64 = S::f64_lanes;
     let values64: Vec<f64> = (1..=lanes64).map(|i| i as f64).collect();
     let a64 = load_f64(simd, &values64);
     let b64 = load_f64(simd, &values64);
@@ -383,7 +383,7 @@ fn test_float_arithmetic<S: FloatSimd>(simd: S) {
 }
 
 fn test_float_bitwise<S: FloatSimd>(simd: S) {
-    let lanes = S::b32_lanes;
+    let lanes = S::f32_lanes;
     let values: Vec<f32> = (1..=lanes).map(|i| i as f32).collect();
     let a = load_f32(simd, &values);
 
@@ -405,7 +405,7 @@ fn test_float_bitwise<S: FloatSimd>(simd: S) {
 }
 
 fn test_float_fma<S: FloatSimd>(simd: S) {
-    let lanes = S::b32_lanes;
+    let lanes = S::f32_lanes;
     let x = simd.splat_f32(2.0);
     let y = simd.splat_f32(3.0);
     let z = simd.splat_f32(4.0);
@@ -417,7 +417,7 @@ fn test_float_fma<S: FloatSimd>(simd: S) {
 }
 
 fn test_float_reduce<S: FloatSimd>(simd: S) {
-    let lanes = S::b32_lanes;
+    let lanes = S::f32_lanes;
     let values: Vec<f32> = (1..=lanes).map(|i| i as f32).collect();
     let a = load_f32(simd, &values);
 
@@ -427,7 +427,7 @@ fn test_float_reduce<S: FloatSimd>(simd: S) {
 }
 
 fn test_float_compare_select<S: FloatSimd>(simd: S) {
-    let lanes = S::b32_lanes;
+    let lanes = S::f32_lanes;
     let values: Vec<f32> = (0..lanes).map(|i| i as f32).collect();
     let lowered: Vec<f32> = (0..lanes).map(|i| if i < lanes / 2 { (i as f32) - 1.0 } else { i as f32 }).collect();
 
