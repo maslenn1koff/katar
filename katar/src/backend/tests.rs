@@ -461,100 +461,185 @@ fn test_float_lane_ops<S: FloatSimd>(simd: S) {
 
 macro_rules! backend_tests {
     ($name:ident, $backend:expr) => {
+        backend_tests!($name, $backend, true);
+    };
+
+    ($name:ident, $backend:expr, $enabled:expr) => {
         mod $name {
             use super::*;
 
             #[test]
             fn int_load_store_splat() {
-                test_int_io($backend);
+                if $enabled {
+                    test_int_io($backend);
+                }
             }
 
             #[test]
             fn float_load_store_splat() {
-                test_float_io($backend);
+                if $enabled {
+                    test_float_io($backend);
+                }
             }
 
             #[test]
             fn int_bitand_bitor_bitxor_bitnot_bitandnot() {
-                test_int_bitwise($backend);
+                if $enabled {
+                    test_int_bitwise($backend);
+                }
             }
 
             #[test]
             fn int_count_ones_leading_zeros_trailing_zeros() {
-                test_int_bitman($backend);
+                if $enabled {
+                    test_int_bitman($backend);
+                }
             }
 
             #[test]
             fn int_add_sub_mul_abs_neg_min_max_saturating() {
-                test_int_arithmetic($backend);
+                if $enabled {
+                    test_int_arithmetic($backend);
+                }
             }
 
             #[test]
             fn int_shl_shr_shlv_shrv() {
-                test_int_shift($backend);
+                if $enabled {
+                    test_int_shift($backend);
+                }
             }
 
             #[test]
             fn int_avg_round() {
-                test_int_avg_round($backend);
+                if $enabled {
+                    test_int_avg_round($backend);
+                }
             }
 
             #[test]
             fn int_compare_select() {
-                test_int_compare_select($backend);
+                if $enabled {
+                    test_int_compare_select($backend);
+                }
             }
 
             #[test]
             fn int_reduce_sum_min_max() {
-                test_int_reduce($backend);
+                if $enabled {
+                    test_int_reduce($backend);
+                }
             }
 
             #[test]
             fn int_extract_insert() {
-                test_int_lane_ops($backend);
+                if $enabled {
+                    test_int_lane_ops($backend);
+                }
             }
 
             #[test]
             fn int_permute_shuffle() {
-                test_int_permute_shuffle($backend);
+                if $enabled {
+                    test_int_permute_shuffle($backend);
+                }
             }
 
             #[test]
             fn int_widen_narrow() {
-                test_int_widen_narrow($backend);
+                if $enabled {
+                    test_int_widen_narrow($backend);
+                }
             }
 
             #[test]
             fn float_add_sub_mul_div_min_max_abs_neg_sqrt() {
-                test_float_arithmetic($backend);
+                if $enabled {
+                    test_float_arithmetic($backend);
+                }
             }
 
             #[test]
             fn float_bitand_bitor_bitxor_bitnot_bitandnot() {
-                test_float_bitwise($backend);
+                if $enabled {
+                    test_float_bitwise($backend);
+                }
             }
 
             #[test]
             fn float_mul_add_mul_sub_nmul_add_nmul_sub() {
-                test_float_fma($backend);
+                if $enabled {
+                    test_float_fma($backend);
+                }
             }
 
             #[test]
             fn float_reduce_sum_min_max() {
-                test_float_reduce($backend);
+                if $enabled {
+                    test_float_reduce($backend);
+                }
             }
 
             #[test]
             fn float_compare_select() {
-                test_float_compare_select($backend);
+                if $enabled {
+                    test_float_compare_select($backend);
+                }
             }
 
             #[test]
             fn float_extract_insert() {
-                test_float_lane_ops($backend);
+                if $enabled {
+                    test_float_lane_ops($backend);
+                }
             }
         }
     };
 }
 
 backend_tests!(scalar_fallback, Scalar);
+
+#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+backend_tests!(
+    sse2,
+    crate::backend::x86::sse2::Sse2,
+    crate::is_x86_feature_detected!("sse2")
+);
+
+#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+backend_tests!(
+    sse4_1,
+    crate::backend::x86::sse4_1::Sse4_1,
+    crate::is_x86_feature_detected!("sse2") && crate::is_x86_feature_detected!("sse4.1")
+);
+
+#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+backend_tests!(
+    avx2_fma,
+    crate::backend::x86::avx2::Avx2Fma,
+    crate::is_x86_feature_detected!("avx2") && crate::is_x86_feature_detected!("fma")
+);
+
+#[cfg(all(feature = "avx512", any(target_arch = "x86", target_arch = "x86_64")))]
+backend_tests!(
+    avx512,
+    crate::backend::x86::avx512::Avx512Software::new(),
+    crate::is_x86_feature_detected!("avx512f")
+        && crate::is_x86_feature_detected!("avx512bw")
+        && crate::is_x86_feature_detected!("avx512dq")
+);
+
+#[cfg(all(feature = "avx512", any(target_arch = "x86", target_arch = "x86_64")))]
+backend_tests!(
+    avx512_ex,
+    crate::backend::x86::avx512::Avx512Native::new(),
+    crate::is_x86_feature_detected!("avx512f")
+        && crate::is_x86_feature_detected!("avx512bw")
+        && crate::is_x86_feature_detected!("avx512dq")
+        && crate::is_x86_feature_detected!("avx512bitalg")
+        && crate::is_x86_feature_detected!("avx512cd")
+        && crate::is_x86_feature_detected!("avx512vpopcntdq")
+);
+
+#[cfg(target_arch = "aarch64")]
+backend_tests!(neon, crate::backend::aarch64::neon::Neon);
