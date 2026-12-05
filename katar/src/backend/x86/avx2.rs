@@ -652,35 +652,31 @@ impl FloatSimd for Avx2Fma {
     #[inline(always)]
     fn extract_f32<const LANE: usize>(self, v: Self::f32) -> f32 {
         assert!(LANE < 8);
-        let mut data = [0.0f32; 8];
-        self.store_f32(&mut data, v);
-        data[LANE]
+        unsafe {
+            let dword = _mm256_permutevar8x32_epi32(_mm256_castps_si256(v), _mm256_set1_epi32(LANE as i32));
+            f32::from_bits(_mm256_cvtsi256_si32(dword) as u32)
+        }
     }
 
     #[inline(always)]
     fn insert_f32<const LANE: usize>(self, v: Self::f32, x: f32) -> Self::f32 {
         assert!(LANE < 8);
-        let mut data = [0.0f32; 8];
-        self.store_f32(&mut data, v);
-        data[LANE] = x;
-        self.load_f32(&data)
+        unsafe {
+            let mask = _mm256_cmpeq_epi32(_mm256_setr_epi32(0, 1, 2, 3, 4, 5, 6, 7), _mm256_set1_epi32(LANE as i32));
+            _mm256_castsi256_ps(_mm256_blendv_epi8(_mm256_castps_si256(v), _mm256_set1_epi32(x.to_bits() as i32), mask))
+        }
     }
 
     #[inline(always)]
     fn extract_f64<const LANE: usize>(self, v: Self::f64) -> f64 {
         assert!(LANE < 4);
-        let mut data = [0.0f64; 4];
-        self.store_f64(&mut data, v);
-        data[LANE]
+        unsafe { f64::from_bits(self.extract_u64::<LANE>(_mm256_castpd_si256(v))) }
     }
 
     #[inline(always)]
     fn insert_f64<const LANE: usize>(self, v: Self::f64, x: f64) -> Self::f64 {
         assert!(LANE < 4);
-        let mut data = [0.0f64; 4];
-        self.store_f64(&mut data, v);
-        data[LANE] = x;
-        self.load_f64(&data)
+        unsafe { _mm256_castsi256_pd(self.insert_u64::<LANE>(_mm256_castpd_si256(v), x.to_bits())) }
     }
 }
 
@@ -1115,14 +1111,12 @@ impl IntegerSimd for Avx2Fma {
 
     #[inline(always)]
     fn mul_u8(self, a: Self::u8, b: Self::u8) -> Self::u8 {
-        let mut x = [0u8; 32];
-        let mut y = [0u8; 32];
-        self.store_u8(&mut x, a);
-        self.store_u8(&mut y, b);
-        for (dst, src) in x.iter_mut().zip(y.iter()) {
-            *dst = dst.wrapping_mul(*src);
+        unsafe {
+            let mask = _mm256_set1_epi16(0x00FF);
+            let lo = _mm256_mullo_epi16(_mm256_and_si256(a, mask), _mm256_and_si256(b, mask));
+            let hi = _mm256_mullo_epi16(_mm256_srli_epi16::<8>(a), _mm256_srli_epi16::<8>(b));
+            _mm256_or_si256(_mm256_and_si256(lo, mask), _mm256_slli_epi16::<8>(hi))
         }
-        self.load_u8(&x)
     }
 
     #[inline(always)]
@@ -1182,14 +1176,7 @@ impl IntegerSimd for Avx2Fma {
 
     #[inline(always)]
     fn mul_i8(self, a: Self::i8, b: Self::i8) -> Self::i8 {
-        let mut x = [0i8; 32];
-        let mut y = [0i8; 32];
-        self.store_i8(&mut x, a);
-        self.store_i8(&mut y, b);
-        for (dst, src) in x.iter_mut().zip(y.iter()) {
-            *dst = dst.wrapping_mul(*src);
-        }
-        self.load_i8(&x)
+        self.mul_u8(a, b)
     }
 
     #[inline(always)]
@@ -2051,12 +2038,15 @@ impl IntegerSimd for Avx2Fma {
 
     #[inline(always)]
     fn shr_i64(self, a: Self::i64, n: u32) -> Self::i64 {
-        let mut data = [0i64; 4];
-        self.store_i64(&mut data, a);
-        for value in data.iter_mut() {
-            *value = if n >= 64 { if *value < 0 { -1 } else { 0 } } else { *value >> n };
+        unsafe {
+            let sign = _mm256_cmpgt_epi64(_mm256_setzero_si256(), a);
+            if n >= 64 {
+                return sign;
+            }
+            let s = _mm256_srl_epi64(a, _mm_cvtsi32_si128(n as i32));
+            let fill = _mm256_and_si256(sign, _mm256_sll_epi64(_mm256_set1_epi64x(-1), _mm_cvtsi32_si128((64 - n) as i32)));
+            _mm256_or_si256(s, fill)
         }
-        self.load_i64(&data)
     }
     #[inline(always)]
     fn select_u8(self, mask: Self::m8, a: Self::u8, b: Self::u8) -> Self::u8 {
@@ -2222,23 +2212,40 @@ impl IntegerSimd for Avx2Fma {
 
     #[inline(always)]
     fn reduce_sum_u8(self, a: Self::u8) -> u8 {
-        let mut data = [0u8; 32];
-        self.store_u8(&mut data, a);
-        data.into_iter().fold(0, |acc, x| acc.wrapping_add(x))
+        unsafe {
+            let s = _mm256_sad_epu8(a, _mm256_setzero_si256());
+            let lo = _mm256_castsi256_si128(s);
+            let hi = _mm256_extracti128_si256::<1>(s);
+            let t = _mm_add_epi64(lo, hi);
+            let t = _mm_add_epi64(t, _mm_unpackhi_epi64(t, t));
+            _mm_cvtsi128_si32(t) as u8
+        }
     }
 
     #[inline(always)]
     fn reduce_max_u8(self, a: Self::u8) -> u8 {
-        let mut data = [0u8; 32];
-        self.store_u8(&mut data, a);
-        data.into_iter().reduce(|a, b| a.max(b)).unwrap()
+        unsafe {
+            let x = _mm256_max_epu8(a, _mm256_permute2x128_si256::<0x01>(a, a));
+            let x = _mm256_castsi256_si128(x);
+            let x = _mm_max_epu8(x, _mm_srli_si128::<8>(x));
+            let x = _mm_max_epu8(x, _mm_srli_si128::<4>(x));
+            let x = _mm_max_epu8(x, _mm_srli_si128::<2>(x));
+            let x = _mm_max_epu8(x, _mm_srli_si128::<1>(x));
+            _mm_cvtsi128_si32(x) as u8
+        }
     }
 
     #[inline(always)]
     fn reduce_min_u8(self, a: Self::u8) -> u8 {
-        let mut data = [0u8; 32];
-        self.store_u8(&mut data, a);
-        data.into_iter().reduce(|a, b| a.min(b)).unwrap()
+        unsafe {
+            let x = _mm256_min_epu8(a, _mm256_permute2x128_si256::<0x01>(a, a));
+            let x = _mm256_castsi256_si128(x);
+            let x = _mm_min_epu8(x, _mm_srli_si128::<8>(x));
+            let x = _mm_min_epu8(x, _mm_srli_si128::<4>(x));
+            let x = _mm_min_epu8(x, _mm_srli_si128::<2>(x));
+            let x = _mm_min_epu8(x, _mm_srli_si128::<1>(x));
+            _mm_cvtsi128_si32(x) as u8
+        }
     }
 
     #[inline(always)]
@@ -2270,18 +2277,22 @@ impl IntegerSimd for Avx2Fma {
     #[inline(always)]
     fn extract_u8<const LANE: usize>(self, v: Self::u8) -> u8 {
         assert!(LANE < 32);
-        let mut data = [0u8; 32];
-        self.store_u8(&mut data, v);
-        data[LANE]
+        unsafe {
+            let dword = _mm256_permutevar8x32_epi32(v, _mm256_set1_epi32((LANE / 4) as i32));
+            ((_mm256_cvtsi256_si32(dword) as u32) >> ((LANE % 4) * 8)) as u8
+        }
     }
 
     #[inline(always)]
     fn insert_u8<const LANE: usize>(self, v: Self::u8, x: u8) -> Self::u8 {
         assert!(LANE < 32);
-        let mut data = [0u8; 32];
-        self.store_u8(&mut data, v);
-        data[LANE] = x;
-        self.load_u8(&data)
+        unsafe {
+            let shift = ((LANE % 4) * 8) as i32;
+            let dword = _mm256_cmpeq_epi32(_mm256_setr_epi32(0, 1, 2, 3, 4, 5, 6, 7), _mm256_set1_epi32((LANE / 4) as i32));
+            let mask = _mm256_and_si256(dword, _mm256_set1_epi32(0xFF << shift));
+            let value = _mm256_and_si256(_mm256_set1_epi32((x as i32) << shift), mask);
+            _mm256_or_si256(_mm256_andnot_si256(mask, v), value)
+        }
     }
 
     #[inline(always)]
@@ -2324,23 +2335,33 @@ impl IntegerSimd for Avx2Fma {
 
     #[inline(always)]
     fn reduce_sum_i8(self, a: Self::i8) -> i8 {
-        let mut data = [0i8; 32];
-        self.store_i8(&mut data, a);
-        data.into_iter().fold(0, |acc, x| acc.wrapping_add(x))
+        self.reduce_sum_u8(a) as i8
     }
 
     #[inline(always)]
     fn reduce_max_i8(self, a: Self::i8) -> i8 {
-        let mut data = [0i8; 32];
-        self.store_i8(&mut data, a);
-        data.into_iter().reduce(|a, b| a.max(b)).unwrap()
+        unsafe {
+            let x = _mm256_max_epi8(a, _mm256_permute2x128_si256::<0x01>(a, a));
+            let x = _mm256_castsi256_si128(x);
+            let x = _mm_max_epi8(x, _mm_srli_si128::<8>(x));
+            let x = _mm_max_epi8(x, _mm_srli_si128::<4>(x));
+            let x = _mm_max_epi8(x, _mm_srli_si128::<2>(x));
+            let x = _mm_max_epi8(x, _mm_srli_si128::<1>(x));
+            _mm_cvtsi128_si32(x) as i8
+        }
     }
 
     #[inline(always)]
     fn reduce_min_i8(self, a: Self::i8) -> i8 {
-        let mut data = [0i8; 32];
-        self.store_i8(&mut data, a);
-        data.into_iter().reduce(|a, b| a.min(b)).unwrap()
+        unsafe {
+            let x = _mm256_min_epi8(a, _mm256_permute2x128_si256::<0x01>(a, a));
+            let x = _mm256_castsi256_si128(x);
+            let x = _mm_min_epi8(x, _mm_srli_si128::<8>(x));
+            let x = _mm_min_epi8(x, _mm_srli_si128::<4>(x));
+            let x = _mm_min_epi8(x, _mm_srli_si128::<2>(x));
+            let x = _mm_min_epi8(x, _mm_srli_si128::<1>(x));
+            _mm_cvtsi128_si32(x) as i8
+        }
     }
 
     #[inline(always)]
@@ -2372,18 +2393,13 @@ impl IntegerSimd for Avx2Fma {
     #[inline(always)]
     fn extract_i8<const LANE: usize>(self, v: Self::i8) -> i8 {
         assert!(LANE < 32);
-        let mut data = [0i8; 32];
-        self.store_i8(&mut data, v);
-        data[LANE]
+        self.extract_u8::<LANE>(v) as i8
     }
 
     #[inline(always)]
     fn insert_i8<const LANE: usize>(self, v: Self::i8, x: i8) -> Self::i8 {
         assert!(LANE < 32);
-        let mut data = [0i8; 32];
-        self.store_i8(&mut data, v);
-        data[LANE] = x;
-        self.load_i8(&data)
+        self.insert_u8::<LANE>(v, x as u8)
     }
 
     #[inline(always)]
@@ -2426,23 +2442,39 @@ impl IntegerSimd for Avx2Fma {
 
     #[inline(always)]
     fn reduce_sum_u16(self, a: Self::u16) -> u16 {
-        let mut data = [0u16; 16];
-        self.store_u16(&mut data, a);
-        data.into_iter().fold(0, |acc, x| acc.wrapping_add(x))
+        unsafe {
+            let s = _mm256_madd_epi16(a, _mm256_set1_epi16(1));
+            let lo = _mm256_castsi256_si128(s);
+            let hi = _mm256_extracti128_si256::<1>(s);
+            let t = _mm_add_epi32(lo, hi);
+            let t = _mm_hadd_epi32(t, t);
+            let t = _mm_hadd_epi32(t, t);
+            _mm_cvtsi128_si32(t) as u16
+        }
     }
 
     #[inline(always)]
     fn reduce_max_u16(self, a: Self::u16) -> u16 {
-        let mut data = [0u16; 16];
-        self.store_u16(&mut data, a);
-        data.into_iter().reduce(|a, b| a.max(b)).unwrap()
+        unsafe {
+            let x = _mm256_max_epu16(a, _mm256_permute2x128_si256::<0x01>(a, a));
+            let x = _mm256_castsi256_si128(x);
+            let x = _mm_max_epu16(x, _mm_srli_si128::<8>(x));
+            let x = _mm_max_epu16(x, _mm_srli_si128::<4>(x));
+            let x = _mm_max_epu16(x, _mm_srli_si128::<2>(x));
+            _mm_cvtsi128_si32(x) as u16
+        }
     }
 
     #[inline(always)]
     fn reduce_min_u16(self, a: Self::u16) -> u16 {
-        let mut data = [0u16; 16];
-        self.store_u16(&mut data, a);
-        data.into_iter().reduce(|a, b| a.min(b)).unwrap()
+        unsafe {
+            let x = _mm256_min_epu16(a, _mm256_permute2x128_si256::<0x01>(a, a));
+            let x = _mm256_castsi256_si128(x);
+            let x = _mm_min_epu16(x, _mm_srli_si128::<8>(x));
+            let x = _mm_min_epu16(x, _mm_srli_si128::<4>(x));
+            let x = _mm_min_epu16(x, _mm_srli_si128::<2>(x));
+            _mm_cvtsi128_si32(x) as u16
+        }
     }
 
     #[inline(always)]
@@ -2474,18 +2506,22 @@ impl IntegerSimd for Avx2Fma {
     #[inline(always)]
     fn extract_u16<const LANE: usize>(self, v: Self::u16) -> u16 {
         assert!(LANE < 16);
-        let mut data = [0u16; 16];
-        self.store_u16(&mut data, v);
-        data[LANE]
+        unsafe {
+            let dword = _mm256_permutevar8x32_epi32(v, _mm256_set1_epi32((LANE / 2) as i32));
+            ((_mm256_cvtsi256_si32(dword) as u32) >> ((LANE % 2) * 16)) as u16
+        }
     }
 
     #[inline(always)]
     fn insert_u16<const LANE: usize>(self, v: Self::u16, x: u16) -> Self::u16 {
         assert!(LANE < 16);
-        let mut data = [0u16; 16];
-        self.store_u16(&mut data, v);
-        data[LANE] = x;
-        self.load_u16(&data)
+        unsafe {
+            let shift = ((LANE % 2) * 16) as i32;
+            let dword = _mm256_cmpeq_epi32(_mm256_setr_epi32(0, 1, 2, 3, 4, 5, 6, 7), _mm256_set1_epi32((LANE / 2) as i32));
+            let mask = _mm256_and_si256(dword, _mm256_set1_epi32(0xFFFF << shift));
+            let value = _mm256_and_si256(_mm256_set1_epi32((x as i32) << shift), mask);
+            _mm256_or_si256(_mm256_andnot_si256(mask, v), value)
+        }
     }
 
     #[inline(always)]
@@ -2528,23 +2564,31 @@ impl IntegerSimd for Avx2Fma {
 
     #[inline(always)]
     fn reduce_sum_i16(self, a: Self::i16) -> i16 {
-        let mut data = [0i16; 16];
-        self.store_i16(&mut data, a);
-        data.into_iter().fold(0, |acc, x| acc.wrapping_add(x))
+        self.reduce_sum_u16(a) as i16
     }
 
     #[inline(always)]
     fn reduce_max_i16(self, a: Self::i16) -> i16 {
-        let mut data = [0i16; 16];
-        self.store_i16(&mut data, a);
-        data.into_iter().reduce(|a, b| a.max(b)).unwrap()
+        unsafe {
+            let x = _mm256_max_epi16(a, _mm256_permute2x128_si256::<0x01>(a, a));
+            let x = _mm256_castsi256_si128(x);
+            let x = _mm_max_epi16(x, _mm_srli_si128::<8>(x));
+            let x = _mm_max_epi16(x, _mm_srli_si128::<4>(x));
+            let x = _mm_max_epi16(x, _mm_srli_si128::<2>(x));
+            _mm_cvtsi128_si32(x) as i16
+        }
     }
 
     #[inline(always)]
     fn reduce_min_i16(self, a: Self::i16) -> i16 {
-        let mut data = [0i16; 16];
-        self.store_i16(&mut data, a);
-        data.into_iter().reduce(|a, b| a.min(b)).unwrap()
+        unsafe {
+            let x = _mm256_min_epi16(a, _mm256_permute2x128_si256::<0x01>(a, a));
+            let x = _mm256_castsi256_si128(x);
+            let x = _mm_min_epi16(x, _mm_srli_si128::<8>(x));
+            let x = _mm_min_epi16(x, _mm_srli_si128::<4>(x));
+            let x = _mm_min_epi16(x, _mm_srli_si128::<2>(x));
+            _mm_cvtsi128_si32(x) as i16
+        }
     }
 
     #[inline(always)]
@@ -2576,18 +2620,13 @@ impl IntegerSimd for Avx2Fma {
     #[inline(always)]
     fn extract_i16<const LANE: usize>(self, v: Self::i16) -> i16 {
         assert!(LANE < 16);
-        let mut data = [0i16; 16];
-        self.store_i16(&mut data, v);
-        data[LANE]
+        self.extract_u16::<LANE>(v) as i16
     }
 
     #[inline(always)]
     fn insert_i16<const LANE: usize>(self, v: Self::i16, x: i16) -> Self::i16 {
         assert!(LANE < 16);
-        let mut data = [0i16; 16];
-        self.store_i16(&mut data, v);
-        data[LANE] = x;
-        self.load_i16(&data)
+        self.insert_u16::<LANE>(v, x as u16)
     }
 
     #[inline(always)]
@@ -2675,56 +2714,39 @@ impl IntegerSimd for Avx2Fma {
     #[inline(always)]
     fn extract_u32<const LANE: usize>(self, v: Self::u32) -> u32 {
         assert!(LANE < 8);
-        let mut data = [0u32; 8];
-        self.store_u32(&mut data, v);
-        data[LANE]
+        unsafe {
+            let dword = _mm256_permutevar8x32_epi32(v, _mm256_set1_epi32(LANE as i32));
+            _mm256_cvtsi256_si32(dword) as u32
+        }
     }
 
     #[inline(always)]
     fn insert_u32<const LANE: usize>(self, v: Self::u32, x: u32) -> Self::u32 {
         assert!(LANE < 8);
-        let mut data = [0u32; 8];
-        self.store_u32(&mut data, v);
-        data[LANE] = x;
-        self.load_u32(&data)
+        unsafe {
+            let mask = _mm256_cmpeq_epi32(_mm256_setr_epi32(0, 1, 2, 3, 4, 5, 6, 7), _mm256_set1_epi32(LANE as i32));
+            _mm256_blendv_epi8(v, _mm256_set1_epi32(x as i32), mask)
+        }
     }
 
     #[inline(always)]
     fn permute_u32(self, a: Self::u32, indices: Self::u32) -> Self::u32 {
-        let mut data = [0u32; 8];
-        let mut idx = [0u32; 8];
-        self.store_u32(&mut data, a);
-        self.store_u32(&mut idx, indices);
-        let mut out = [0u32; 8];
-        for i in 0..8 {
-            let index = idx[i] as u64;
-            if index < 8 {
-                out[i] = data[index as usize];
-            }
+        unsafe {
+            let valid = _mm256_cmpeq_epi32(_mm256_and_si256(indices, _mm256_set1_epi32(-8)), _mm256_setzero_si256());
+            _mm256_and_si256(_mm256_permutevar8x32_epi32(a, indices), valid)
         }
-        self.load_u32(&out)
     }
 
     #[inline(always)]
     fn shuffle_u32(self, lo: Self::u32, hi: Self::u32, indices: Self::u32) -> Self::u32 {
-        let mut lo_data = [0u32; 8];
-        let mut hi_data = [0u32; 8];
-        let mut idx = [0u32; 8];
-        self.store_u32(&mut lo_data, lo);
-        self.store_u32(&mut hi_data, hi);
-        self.store_u32(&mut idx, indices);
-        let mut out = [0u32; 8];
-        for i in 0..8 {
-            let index = idx[i] as u64;
-            out[i] = if index < 8 {
-                lo_data[index as usize]
-            } else if index < 16 {
-                hi_data[(index - 8) as usize]
-            } else {
-                0
-            };
+        unsafe {
+            let hi_indices = _mm256_sub_epi32(indices, _mm256_set1_epi32(8));
+            let lo_part = _mm256_permutevar8x32_epi32(lo, indices);
+            let hi_part = _mm256_permutevar8x32_epi32(hi, hi_indices);
+            let sel_hi = _mm256_cmpeq_epi32(_mm256_and_si256(indices, _mm256_set1_epi32(8)), _mm256_set1_epi32(8));
+            let valid = _mm256_cmpeq_epi32(_mm256_and_si256(indices, _mm256_set1_epi32(-16)), _mm256_setzero_si256());
+            _mm256_and_si256(_mm256_blendv_epi8(lo_part, hi_part, sel_hi), valid)
         }
-        self.load_u32(&out)
     }
 
     #[inline(always)]
@@ -2774,56 +2796,23 @@ impl IntegerSimd for Avx2Fma {
     #[inline(always)]
     fn extract_i32<const LANE: usize>(self, v: Self::i32) -> i32 {
         assert!(LANE < 8);
-        let mut data = [0i32; 8];
-        self.store_i32(&mut data, v);
-        data[LANE]
+        self.extract_u32::<LANE>(v) as i32
     }
 
     #[inline(always)]
     fn insert_i32<const LANE: usize>(self, v: Self::i32, x: i32) -> Self::i32 {
         assert!(LANE < 8);
-        let mut data = [0i32; 8];
-        self.store_i32(&mut data, v);
-        data[LANE] = x;
-        self.load_i32(&data)
+        self.insert_u32::<LANE>(v, x as u32)
     }
 
     #[inline(always)]
     fn permute_i32(self, a: Self::i32, indices: Self::u32) -> Self::i32 {
-        let mut data = [0i32; 8];
-        let mut idx = [0u32; 8];
-        self.store_i32(&mut data, a);
-        self.store_u32(&mut idx, indices);
-        let mut out = [0i32; 8];
-        for i in 0..8 {
-            let index = idx[i] as u64;
-            if index < 8 {
-                out[i] = data[index as usize];
-            }
-        }
-        self.load_i32(&out)
+        self.permute_u32(a, indices)
     }
 
     #[inline(always)]
     fn shuffle_i32(self, lo: Self::i32, hi: Self::i32, indices: Self::u32) -> Self::i32 {
-        let mut lo_data = [0i32; 8];
-        let mut hi_data = [0i32; 8];
-        let mut idx = [0u32; 8];
-        self.store_i32(&mut lo_data, lo);
-        self.store_i32(&mut hi_data, hi);
-        self.store_u32(&mut idx, indices);
-        let mut out = [0i32; 8];
-        for i in 0..8 {
-            let index = idx[i] as u64;
-            out[i] = if index < 8 {
-                lo_data[index as usize]
-            } else if index < 16 {
-                hi_data[(index - 8) as usize]
-            } else {
-                0
-            };
-        }
-        self.load_i32(&out)
+        self.shuffle_u32(lo, hi, indices)
     }
 
     #[inline(always)]
@@ -2841,16 +2830,26 @@ impl IntegerSimd for Avx2Fma {
 
     #[inline(always)]
     fn reduce_max_u64(self, a: Self::u64) -> u64 {
-        let mut data = [0u64; 4];
-        self.store_u64(&mut data, a);
-        data.into_iter().reduce(|a, b| a.max(b)).unwrap()
+        unsafe {
+            let lo = _mm256_castsi256_si128(a);
+            let hi = _mm256_extracti128_si256::<1>(a);
+            let sign = _mm_set1_epi64x(i64::MIN);
+            let mask = _mm_cmpgt_epi64(_mm_xor_si128(hi, sign), _mm_xor_si128(lo, sign));
+            let r = _mm_blendv_epi8(lo, hi, mask);
+            (_mm_cvtsi128_si32(r) as u32 as u64) | ((_mm_cvtsi128_si32(_mm_srli_si128::<4>(r)) as u32 as u64) << 32)
+        }
     }
 
     #[inline(always)]
     fn reduce_min_u64(self, a: Self::u64) -> u64 {
-        let mut data = [0u64; 4];
-        self.store_u64(&mut data, a);
-        data.into_iter().reduce(|a, b| a.min(b)).unwrap()
+        unsafe {
+            let lo = _mm256_castsi256_si128(a);
+            let hi = _mm256_extracti128_si256::<1>(a);
+            let sign = _mm_set1_epi64x(i64::MIN);
+            let mask = _mm_cmpgt_epi64(_mm_xor_si128(hi, sign), _mm_xor_si128(lo, sign));
+            let r = _mm_blendv_epi8(hi, lo, mask);
+            (_mm_cvtsi128_si32(r) as u32 as u64) | ((_mm_cvtsi128_si32(_mm_srli_si128::<4>(r)) as u32 as u64) << 32)
+        }
     }
 
     #[inline(always)]
@@ -2866,56 +2865,58 @@ impl IntegerSimd for Avx2Fma {
     #[inline(always)]
     fn extract_u64<const LANE: usize>(self, v: Self::u64) -> u64 {
         assert!(LANE < 4);
-        let mut data = [0u64; 4];
-        self.store_u64(&mut data, v);
-        data[LANE]
+        let (lo, hi) = unsafe {
+            match LANE {
+                0 => (_mm256_extract_epi32::<0>(v), _mm256_extract_epi32::<1>(v)),
+                1 => (_mm256_extract_epi32::<2>(v), _mm256_extract_epi32::<3>(v)),
+                2 => (_mm256_extract_epi32::<4>(v), _mm256_extract_epi32::<5>(v)),
+                _ => (_mm256_extract_epi32::<6>(v), _mm256_extract_epi32::<7>(v)),
+            }
+        };
+        (lo as u32 as u64) | ((hi as u32 as u64) << 32)
     }
 
     #[inline(always)]
     fn insert_u64<const LANE: usize>(self, v: Self::u64, x: u64) -> Self::u64 {
         assert!(LANE < 4);
-        let mut data = [0u64; 4];
-        self.store_u64(&mut data, v);
-        data[LANE] = x;
-        self.load_u64(&data)
+        let lo = x as u32 as i32;
+        let hi = (x >> 32) as u32 as i32;
+        unsafe {
+            match LANE {
+                0 => _mm256_insert_epi32::<0>(_mm256_insert_epi32::<1>(v, hi), lo),
+                1 => _mm256_insert_epi32::<2>(_mm256_insert_epi32::<3>(v, hi), lo),
+                2 => _mm256_insert_epi32::<4>(_mm256_insert_epi32::<5>(v, hi), lo),
+                _ => _mm256_insert_epi32::<6>(_mm256_insert_epi32::<7>(v, hi), lo),
+            }
+        }
     }
 
     #[inline(always)]
     fn permute_u64(self, a: Self::u64, indices: Self::u64) -> Self::u64 {
-        let mut data = [0u64; 4];
-        let mut idx = [0u64; 4];
-        self.store_u64(&mut data, a);
-        self.store_u64(&mut idx, indices);
-        let mut out = [0u64; 4];
-        for i in 0..4 {
-            let index = idx[i];
-            if index < 4 {
-                out[i] = data[index as usize];
-            }
+        unsafe {
+            let valid = _mm256_cmpeq_epi64(_mm256_and_si256(indices, _mm256_set1_epi64x(!3)), _mm256_setzero_si256());
+            let idx = _mm256_add_epi32(
+                _mm256_slli_epi32::<1>(_mm256_permutevar8x32_epi32(indices, _mm256_setr_epi32(0, 0, 2, 2, 4, 4, 6, 6))),
+                _mm256_setr_epi32(0, 1, 0, 1, 0, 1, 0, 1),
+            );
+            _mm256_and_si256(_mm256_permutevar8x32_epi32(a, idx), valid)
         }
-        self.load_u64(&out)
     }
 
     #[inline(always)]
     fn shuffle_u64(self, lo: Self::u64, hi: Self::u64, indices: Self::u64) -> Self::u64 {
-        let mut lo_data = [0u64; 4];
-        let mut hi_data = [0u64; 4];
-        let mut idx = [0u64; 4];
-        self.store_u64(&mut lo_data, lo);
-        self.store_u64(&mut hi_data, hi);
-        self.store_u64(&mut idx, indices);
-        let mut out = [0u64; 4];
-        for i in 0..4 {
-            let index = idx[i];
-            out[i] = if index < 4 {
-                lo_data[index as usize]
-            } else if index < 8 {
-                hi_data[(index - 4) as usize]
-            } else {
-                0
-            };
+        unsafe {
+            let valid = _mm256_cmpeq_epi64(_mm256_and_si256(indices, _mm256_set1_epi64x(!7)), _mm256_setzero_si256());
+            let local = _mm256_and_si256(indices, _mm256_set1_epi64x(3));
+            let idx = _mm256_add_epi32(
+                _mm256_slli_epi32::<1>(_mm256_permutevar8x32_epi32(local, _mm256_setr_epi32(0, 0, 2, 2, 4, 4, 6, 6))),
+                _mm256_setr_epi32(0, 1, 0, 1, 0, 1, 0, 1),
+            );
+            let lo_part = _mm256_permutevar8x32_epi32(lo, idx);
+            let hi_part = _mm256_permutevar8x32_epi32(hi, idx);
+            let sel_hi = _mm256_cmpeq_epi64(_mm256_and_si256(indices, _mm256_set1_epi64x(4)), _mm256_set1_epi64x(4));
+            _mm256_and_si256(_mm256_blendv_epi8(lo_part, hi_part, sel_hi), valid)
         }
-        self.load_u64(&out)
     }
 
     #[inline(always)]
@@ -2933,16 +2934,24 @@ impl IntegerSimd for Avx2Fma {
 
     #[inline(always)]
     fn reduce_max_i64(self, a: Self::i64) -> i64 {
-        let mut data = [0i64; 4];
-        self.store_i64(&mut data, a);
-        data.into_iter().reduce(|a, b| a.max(b)).unwrap()
+        unsafe {
+            let lo = _mm256_castsi256_si128(a);
+            let hi = _mm256_extracti128_si256::<1>(a);
+            let mask = _mm_cmpgt_epi64(hi, lo);
+            let r = _mm_blendv_epi8(lo, hi, mask);
+            ((_mm_cvtsi128_si32(r) as u32 as u64) | ((_mm_cvtsi128_si32(_mm_srli_si128::<4>(r)) as u32 as u64) << 32)) as i64
+        }
     }
 
     #[inline(always)]
     fn reduce_min_i64(self, a: Self::i64) -> i64 {
-        let mut data = [0i64; 4];
-        self.store_i64(&mut data, a);
-        data.into_iter().reduce(|a, b| a.min(b)).unwrap()
+        unsafe {
+            let lo = _mm256_castsi256_si128(a);
+            let hi = _mm256_extracti128_si256::<1>(a);
+            let mask = _mm_cmpgt_epi64(hi, lo);
+            let r = _mm_blendv_epi8(hi, lo, mask);
+            ((_mm_cvtsi128_si32(r) as u32 as u64) | ((_mm_cvtsi128_si32(_mm_srli_si128::<4>(r)) as u32 as u64) << 32)) as i64
+        }
     }
 
     #[inline(always)]
@@ -2952,70 +2961,38 @@ impl IntegerSimd for Avx2Fma {
 
     #[inline(always)]
     fn shrv_i64(self, a: Self::i64, b: Self::i64) -> Self::i64 {
-        let mut data = [0i64; 4];
-        let mut shifts = [0i64; 4];
-        self.store_i64(&mut data, a);
-        self.store_i64(&mut shifts, b);
-        for i in 0..4 {
-            let shift = shifts[i] as u64;
-            data[i] = if shift >= 64 { if data[i] < 0 { -1 } else { 0 } } else { data[i] >> shift as u32 };
+        unsafe {
+            let zero = _mm256_setzero_si256();
+            let ones = _mm256_set1_epi64x(-1);
+            let mask = _mm256_sllv_epi64(ones, _mm256_and_si256(_mm256_sub_epi64(_mm256_set1_epi64x(64), b), _mm256_set1_epi64x(63)));
+            let mask = _mm256_andnot_si256(_mm256_cmpeq_epi64(b, zero), mask);
+            let big = _mm256_cmpeq_epi64(_mm256_srli_epi64::<6>(b), zero);
+            let mask = _mm256_or_si256(mask, _mm256_andnot_si256(big, ones));
+            let sign = _mm256_cmpgt_epi64(zero, a);
+            _mm256_or_si256(_mm256_srlv_epi64(a, b), _mm256_and_si256(sign, mask))
         }
-        self.load_i64(&data)
     }
 
     #[inline(always)]
     fn extract_i64<const LANE: usize>(self, v: Self::i64) -> i64 {
         assert!(LANE < 4);
-        let mut data = [0i64; 4];
-        self.store_i64(&mut data, v);
-        data[LANE]
+        self.extract_u64::<LANE>(v) as i64
     }
 
     #[inline(always)]
     fn insert_i64<const LANE: usize>(self, v: Self::i64, x: i64) -> Self::i64 {
         assert!(LANE < 4);
-        let mut data = [0i64; 4];
-        self.store_i64(&mut data, v);
-        data[LANE] = x;
-        self.load_i64(&data)
+        self.insert_u64::<LANE>(v, x as u64)
     }
 
     #[inline(always)]
     fn permute_i64(self, a: Self::i64, indices: Self::u64) -> Self::i64 {
-        let mut data = [0i64; 4];
-        let mut idx = [0u64; 4];
-        self.store_i64(&mut data, a);
-        self.store_u64(&mut idx, indices);
-        let mut out = [0i64; 4];
-        for i in 0..4 {
-            let index = idx[i];
-            if index < 4 {
-                out[i] = data[index as usize];
-            }
-        }
-        self.load_i64(&out)
+        self.permute_u64(a, indices)
     }
 
     #[inline(always)]
     fn shuffle_i64(self, lo: Self::i64, hi: Self::i64, indices: Self::u64) -> Self::i64 {
-        let mut lo_data = [0i64; 4];
-        let mut hi_data = [0i64; 4];
-        let mut idx = [0u64; 4];
-        self.store_i64(&mut lo_data, lo);
-        self.store_i64(&mut hi_data, hi);
-        self.store_u64(&mut idx, indices);
-        let mut out = [0i64; 4];
-        for i in 0..4 {
-            let index = idx[i];
-            out[i] = if index < 4 {
-                lo_data[index as usize]
-            } else if index < 8 {
-                hi_data[(index - 4) as usize]
-            } else {
-                0
-            };
-        }
-        self.load_i64(&out)
+        self.shuffle_u64(lo, hi, indices)
     }
 }
 

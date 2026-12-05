@@ -621,35 +621,25 @@ impl FloatSimd for Neon {
     #[inline(always)]
     fn extract_f32<const LANE: usize>(self, v: Self::f32) -> f32 {
         assert!(LANE < 4);
-        let mut data = [0.0f32; 4];
-        self.store_f32(&mut data, v);
-        data[LANE]
+        f32::from_bits(self.extract_u32::<LANE>(unsafe { vreinterpretq_u32_f32(v) }))
     }
 
     #[inline(always)]
     fn insert_f32<const LANE: usize>(self, v: Self::f32, x: f32) -> Self::f32 {
         assert!(LANE < 4);
-        let mut data = [0.0f32; 4];
-        self.store_f32(&mut data, v);
-        data[LANE] = x;
-        self.load_f32(&data)
+        unsafe { vreinterpretq_f32_u32(self.insert_u32::<LANE>(vreinterpretq_u32_f32(v), x.to_bits())) }
     }
 
     #[inline(always)]
     fn extract_f64<const LANE: usize>(self, v: Self::f64) -> f64 {
         assert!(LANE < 2);
-        let mut data = [0.0f64; 2];
-        self.store_f64(&mut data, v);
-        data[LANE]
+        f64::from_bits(self.extract_u64::<LANE>(unsafe { vreinterpretq_u64_f64(v) }))
     }
 
     #[inline(always)]
     fn insert_f64<const LANE: usize>(self, v: Self::f64, x: f64) -> Self::f64 {
         assert!(LANE < 2);
-        let mut data = [0.0f64; 2];
-        self.store_f64(&mut data, v);
-        data[LANE] = x;
-        self.load_f64(&data)
+        unsafe { vreinterpretq_f64_u64(self.insert_u64::<LANE>(vreinterpretq_u64_f64(v), x.to_bits())) }
     }
 }
 
@@ -2079,56 +2069,26 @@ impl IntegerSimd for Neon {
     #[inline(always)]
     fn extract_u8<const LANE: usize>(self, v: Self::u8) -> u8 {
         assert!(LANE < 16);
-        let mut data = [0u8; 16];
-        self.store_u8(&mut data, v);
-        data[LANE]
+        unsafe { vgetq_lane_u8::<0>(vqtbl1q_u8(v, vdupq_n_u8(LANE as u8))) }
     }
 
     #[inline(always)]
     fn insert_u8<const LANE: usize>(self, v: Self::u8, x: u8) -> Self::u8 {
         assert!(LANE < 16);
-        let mut data = [0u8; 16];
-        self.store_u8(&mut data, v);
-        data[LANE] = x;
-        self.load_u8(&data)
+        unsafe {
+            let idx = vld1q_u8([0u8, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15].as_ptr());
+            vbslq_u8(vceqq_u8(idx, vdupq_n_u8(LANE as u8)), vdupq_n_u8(x), v)
+        }
     }
 
     #[inline(always)]
     fn permute_u8(self, a: Self::u8, indices: Self::u8) -> Self::u8 {
-        let mut data = [0u8; 16];
-        let mut idx = [0u8; 16];
-        self.store_u8(&mut data, a);
-        self.store_u8(&mut idx, indices);
-        let mut out = [0u8; 16];
-        for i in 0..16 {
-            let index = idx[i] as u64;
-            if index < 16 {
-                out[i] = data[index as usize];
-            }
-        }
-        self.load_u8(&out)
+        unsafe { vqtbl1q_u8(a, indices) }
     }
 
     #[inline(always)]
     fn shuffle_u8(self, lo: Self::u8, hi: Self::u8, indices: Self::u8) -> Self::u8 {
-        let mut lo_data = [0u8; 16];
-        let mut hi_data = [0u8; 16];
-        let mut idx = [0u8; 16];
-        self.store_u8(&mut lo_data, lo);
-        self.store_u8(&mut hi_data, hi);
-        self.store_u8(&mut idx, indices);
-        let mut out = [0u8; 16];
-        for i in 0..16 {
-            let index = idx[i] as u64;
-            out[i] = if index < 16 {
-                lo_data[index as usize]
-            } else if index < 32 {
-                hi_data[(index - 16) as usize]
-            } else {
-                0
-            };
-        }
-        self.load_u8(&out)
+        unsafe { vqtbl2q_u8(uint8x16x2_t(lo, hi), indices) }
     }
 
     #[inline(always)]
@@ -2165,56 +2125,23 @@ impl IntegerSimd for Neon {
     #[inline(always)]
     fn extract_i8<const LANE: usize>(self, v: Self::i8) -> i8 {
         assert!(LANE < 16);
-        let mut data = [0i8; 16];
-        self.store_i8(&mut data, v);
-        data[LANE]
+        self.extract_u8::<LANE>(unsafe { vreinterpretq_u8_s8(v) }) as i8
     }
 
     #[inline(always)]
     fn insert_i8<const LANE: usize>(self, v: Self::i8, x: i8) -> Self::i8 {
         assert!(LANE < 16);
-        let mut data = [0i8; 16];
-        self.store_i8(&mut data, v);
-        data[LANE] = x;
-        self.load_i8(&data)
+        unsafe { vreinterpretq_s8_u8(self.insert_u8::<LANE>(vreinterpretq_u8_s8(v), x as u8)) }
     }
 
     #[inline(always)]
     fn permute_i8(self, a: Self::i8, indices: Self::u8) -> Self::i8 {
-        let mut data = [0i8; 16];
-        let mut idx = [0u8; 16];
-        self.store_i8(&mut data, a);
-        self.store_u8(&mut idx, indices);
-        let mut out = [0i8; 16];
-        for i in 0..16 {
-            let index = idx[i] as u64;
-            if index < 16 {
-                out[i] = data[index as usize];
-            }
-        }
-        self.load_i8(&out)
+        unsafe { vreinterpretq_s8_u8(vqtbl1q_u8(vreinterpretq_u8_s8(a), indices)) }
     }
 
     #[inline(always)]
     fn shuffle_i8(self, lo: Self::i8, hi: Self::i8, indices: Self::u8) -> Self::i8 {
-        let mut lo_data = [0i8; 16];
-        let mut hi_data = [0i8; 16];
-        let mut idx = [0u8; 16];
-        self.store_i8(&mut lo_data, lo);
-        self.store_i8(&mut hi_data, hi);
-        self.store_u8(&mut idx, indices);
-        let mut out = [0i8; 16];
-        for i in 0..16 {
-            let index = idx[i] as u64;
-            out[i] = if index < 16 {
-                lo_data[index as usize]
-            } else if index < 32 {
-                hi_data[(index - 16) as usize]
-            } else {
-                0
-            };
-        }
-        self.load_i8(&out)
+        unsafe { vreinterpretq_s8_u8(vqtbl2q_u8(uint8x16x2_t(vreinterpretq_u8_s8(lo), vreinterpretq_u8_s8(hi)), indices)) }
     }
 
     #[inline(always)]
@@ -2251,56 +2178,35 @@ impl IntegerSimd for Neon {
     #[inline(always)]
     fn extract_u16<const LANE: usize>(self, v: Self::u16) -> u16 {
         assert!(LANE < 8);
-        let mut data = [0u16; 8];
-        self.store_u16(&mut data, v);
-        data[LANE]
+        unsafe {
+            let idx = vaddq_u8(vdupq_n_u8((LANE * 2) as u8), vld1q_u8([0u8, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1].as_ptr()));
+            vgetq_lane_u16::<0>(vreinterpretq_u16_u8(vqtbl1q_u8(vreinterpretq_u8_u16(v), idx)))
+        }
     }
 
     #[inline(always)]
     fn insert_u16<const LANE: usize>(self, v: Self::u16, x: u16) -> Self::u16 {
         assert!(LANE < 8);
-        let mut data = [0u16; 8];
-        self.store_u16(&mut data, v);
-        data[LANE] = x;
-        self.load_u16(&data)
+        unsafe {
+            let idx = vld1q_u16([0u16, 1, 2, 3, 4, 5, 6, 7].as_ptr());
+            vbslq_u16(vceqq_u16(idx, vdupq_n_u16(LANE as u16)), vdupq_n_u16(x), v)
+        }
     }
 
     #[inline(always)]
     fn permute_u16(self, a: Self::u16, indices: Self::u16) -> Self::u16 {
-        let mut data = [0u16; 8];
-        let mut idx = [0u16; 8];
-        self.store_u16(&mut data, a);
-        self.store_u16(&mut idx, indices);
-        let mut out = [0u16; 8];
-        for i in 0..8 {
-            let index = idx[i] as u64;
-            if index < 8 {
-                out[i] = data[index as usize];
-            }
+        unsafe {
+            let idx = vreinterpretq_u8_u16(vaddq_u16(vmulq_n_u16(indices, 0x0202), vdupq_n_u16(0x0100)));
+            vreinterpretq_u16_u8(vqtbl1q_u8(vreinterpretq_u8_u16(a), idx))
         }
-        self.load_u16(&out)
     }
 
     #[inline(always)]
     fn shuffle_u16(self, lo: Self::u16, hi: Self::u16, indices: Self::u16) -> Self::u16 {
-        let mut lo_data = [0u16; 8];
-        let mut hi_data = [0u16; 8];
-        let mut idx = [0u16; 8];
-        self.store_u16(&mut lo_data, lo);
-        self.store_u16(&mut hi_data, hi);
-        self.store_u16(&mut idx, indices);
-        let mut out = [0u16; 8];
-        for i in 0..8 {
-            let index = idx[i] as u64;
-            out[i] = if index < 8 {
-                lo_data[index as usize]
-            } else if index < 16 {
-                hi_data[(index - 8) as usize]
-            } else {
-                0
-            };
+        unsafe {
+            let idx = vreinterpretq_u8_u16(vaddq_u16(vmulq_n_u16(indices, 0x0202), vdupq_n_u16(0x0100)));
+            vreinterpretq_u16_u8(vqtbl2q_u8(uint8x16x2_t(vreinterpretq_u8_u16(lo), vreinterpretq_u8_u16(hi)), idx))
         }
-        self.load_u16(&out)
     }
 
     #[inline(always)]
@@ -2337,56 +2243,23 @@ impl IntegerSimd for Neon {
     #[inline(always)]
     fn extract_i16<const LANE: usize>(self, v: Self::i16) -> i16 {
         assert!(LANE < 8);
-        let mut data = [0i16; 8];
-        self.store_i16(&mut data, v);
-        data[LANE]
+        self.extract_u16::<LANE>(unsafe { vreinterpretq_u16_s16(v) }) as i16
     }
 
     #[inline(always)]
     fn insert_i16<const LANE: usize>(self, v: Self::i16, x: i16) -> Self::i16 {
         assert!(LANE < 8);
-        let mut data = [0i16; 8];
-        self.store_i16(&mut data, v);
-        data[LANE] = x;
-        self.load_i16(&data)
+        unsafe { vreinterpretq_s16_u16(self.insert_u16::<LANE>(vreinterpretq_u16_s16(v), x as u16)) }
     }
 
     #[inline(always)]
     fn permute_i16(self, a: Self::i16, indices: Self::u16) -> Self::i16 {
-        let mut data = [0i16; 8];
-        let mut idx = [0u16; 8];
-        self.store_i16(&mut data, a);
-        self.store_u16(&mut idx, indices);
-        let mut out = [0i16; 8];
-        for i in 0..8 {
-            let index = idx[i] as u64;
-            if index < 8 {
-                out[i] = data[index as usize];
-            }
-        }
-        self.load_i16(&out)
+        unsafe { vreinterpretq_s16_u16(self.permute_u16(vreinterpretq_u16_s16(a), indices)) }
     }
 
     #[inline(always)]
     fn shuffle_i16(self, lo: Self::i16, hi: Self::i16, indices: Self::u16) -> Self::i16 {
-        let mut lo_data = [0i16; 8];
-        let mut hi_data = [0i16; 8];
-        let mut idx = [0u16; 8];
-        self.store_i16(&mut lo_data, lo);
-        self.store_i16(&mut hi_data, hi);
-        self.store_u16(&mut idx, indices);
-        let mut out = [0i16; 8];
-        for i in 0..8 {
-            let index = idx[i] as u64;
-            out[i] = if index < 8 {
-                lo_data[index as usize]
-            } else if index < 16 {
-                hi_data[(index - 8) as usize]
-            } else {
-                0
-            };
-        }
-        self.load_i16(&out)
+        unsafe { vreinterpretq_s16_u16(self.shuffle_u16(vreinterpretq_u16_s16(lo), vreinterpretq_u16_s16(hi), indices)) }
     }
 
     #[inline(always)]
@@ -2423,56 +2296,35 @@ impl IntegerSimd for Neon {
     #[inline(always)]
     fn extract_u32<const LANE: usize>(self, v: Self::u32) -> u32 {
         assert!(LANE < 4);
-        let mut data = [0u32; 4];
-        self.store_u32(&mut data, v);
-        data[LANE]
+        unsafe {
+            let idx = vaddq_u8(vdupq_n_u8((LANE * 4) as u8), vld1q_u8([0u8, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3].as_ptr()));
+            vgetq_lane_u32::<0>(vreinterpretq_u32_u8(vqtbl1q_u8(vreinterpretq_u8_u32(v), idx)))
+        }
     }
 
     #[inline(always)]
     fn insert_u32<const LANE: usize>(self, v: Self::u32, x: u32) -> Self::u32 {
         assert!(LANE < 4);
-        let mut data = [0u32; 4];
-        self.store_u32(&mut data, v);
-        data[LANE] = x;
-        self.load_u32(&data)
+        unsafe {
+            let idx = vld1q_u32([0u32, 1, 2, 3].as_ptr());
+            vbslq_u32(vceqq_u32(idx, vdupq_n_u32(LANE as u32)), vdupq_n_u32(x), v)
+        }
     }
 
     #[inline(always)]
     fn permute_u32(self, a: Self::u32, indices: Self::u32) -> Self::u32 {
-        let mut data = [0u32; 4];
-        let mut idx = [0u32; 4];
-        self.store_u32(&mut data, a);
-        self.store_u32(&mut idx, indices);
-        let mut out = [0u32; 4];
-        for i in 0..4 {
-            let index = idx[i] as u64;
-            if index < 4 {
-                out[i] = data[index as usize];
-            }
+        unsafe {
+            let idx = vreinterpretq_u8_u32(vaddq_u32(vmulq_n_u32(indices, 0x04040404), vdupq_n_u32(0x03020100)));
+            vreinterpretq_u32_u8(vqtbl1q_u8(vreinterpretq_u8_u32(a), idx))
         }
-        self.load_u32(&out)
     }
 
     #[inline(always)]
     fn shuffle_u32(self, lo: Self::u32, hi: Self::u32, indices: Self::u32) -> Self::u32 {
-        let mut lo_data = [0u32; 4];
-        let mut hi_data = [0u32; 4];
-        let mut idx = [0u32; 4];
-        self.store_u32(&mut lo_data, lo);
-        self.store_u32(&mut hi_data, hi);
-        self.store_u32(&mut idx, indices);
-        let mut out = [0u32; 4];
-        for i in 0..4 {
-            let index = idx[i] as u64;
-            out[i] = if index < 4 {
-                lo_data[index as usize]
-            } else if index < 8 {
-                hi_data[(index - 4) as usize]
-            } else {
-                0
-            };
+        unsafe {
+            let idx = vreinterpretq_u8_u32(vaddq_u32(vmulq_n_u32(indices, 0x04040404), vdupq_n_u32(0x03020100)));
+            vreinterpretq_u32_u8(vqtbl2q_u8(uint8x16x2_t(vreinterpretq_u8_u32(lo), vreinterpretq_u8_u32(hi)), idx))
         }
-        self.load_u32(&out)
     }
 
     #[inline(always)]
@@ -2509,56 +2361,23 @@ impl IntegerSimd for Neon {
     #[inline(always)]
     fn extract_i32<const LANE: usize>(self, v: Self::i32) -> i32 {
         assert!(LANE < 4);
-        let mut data = [0i32; 4];
-        self.store_i32(&mut data, v);
-        data[LANE]
+        self.extract_u32::<LANE>(unsafe { vreinterpretq_u32_s32(v) }) as i32
     }
 
     #[inline(always)]
     fn insert_i32<const LANE: usize>(self, v: Self::i32, x: i32) -> Self::i32 {
         assert!(LANE < 4);
-        let mut data = [0i32; 4];
-        self.store_i32(&mut data, v);
-        data[LANE] = x;
-        self.load_i32(&data)
+        unsafe { vreinterpretq_s32_u32(self.insert_u32::<LANE>(vreinterpretq_u32_s32(v), x as u32)) }
     }
 
     #[inline(always)]
     fn permute_i32(self, a: Self::i32, indices: Self::u32) -> Self::i32 {
-        let mut data = [0i32; 4];
-        let mut idx = [0u32; 4];
-        self.store_i32(&mut data, a);
-        self.store_u32(&mut idx, indices);
-        let mut out = [0i32; 4];
-        for i in 0..4 {
-            let index = idx[i] as u64;
-            if index < 4 {
-                out[i] = data[index as usize];
-            }
-        }
-        self.load_i32(&out)
+        unsafe { vreinterpretq_s32_u32(self.permute_u32(vreinterpretq_u32_s32(a), indices)) }
     }
 
     #[inline(always)]
     fn shuffle_i32(self, lo: Self::i32, hi: Self::i32, indices: Self::u32) -> Self::i32 {
-        let mut lo_data = [0i32; 4];
-        let mut hi_data = [0i32; 4];
-        let mut idx = [0u32; 4];
-        self.store_i32(&mut lo_data, lo);
-        self.store_i32(&mut hi_data, hi);
-        self.store_u32(&mut idx, indices);
-        let mut out = [0i32; 4];
-        for i in 0..4 {
-            let index = idx[i] as u64;
-            out[i] = if index < 4 {
-                lo_data[index as usize]
-            } else if index < 8 {
-                hi_data[(index - 4) as usize]
-            } else {
-                0
-            };
-        }
-        self.load_i32(&out)
+        unsafe { vreinterpretq_s32_u32(self.shuffle_u32(vreinterpretq_u32_s32(lo), vreinterpretq_u32_s32(hi), indices)) }
     }
 
     #[inline(always)]
@@ -2603,56 +2422,39 @@ impl IntegerSimd for Neon {
     #[inline(always)]
     fn extract_u64<const LANE: usize>(self, v: Self::u64) -> u64 {
         assert!(LANE < 2);
-        let mut data = [0u64; 2];
-        self.store_u64(&mut data, v);
-        data[LANE]
+        unsafe {
+            let idx = vaddq_u8(vdupq_n_u8((LANE * 8) as u8), vld1q_u8([0u8, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7].as_ptr()));
+            vgetq_lane_u64::<0>(vreinterpretq_u64_u8(vqtbl1q_u8(vreinterpretq_u8_u64(v), idx)))
+        }
     }
 
     #[inline(always)]
     fn insert_u64<const LANE: usize>(self, v: Self::u64, x: u64) -> Self::u64 {
         assert!(LANE < 2);
-        let mut data = [0u64; 2];
-        self.store_u64(&mut data, v);
-        data[LANE] = x;
-        self.load_u64(&data)
+        unsafe {
+            let idx = vld1q_u64([0u64, 1].as_ptr());
+            vbslq_u64(vceqq_u64(idx, vdupq_n_u64(LANE as u64)), vdupq_n_u64(x), v)
+        }
     }
 
     #[inline(always)]
     fn permute_u64(self, a: Self::u64, indices: Self::u64) -> Self::u64 {
-        let mut data = [0u64; 2];
-        let mut idx = [0u64; 2];
-        self.store_u64(&mut data, a);
-        self.store_u64(&mut idx, indices);
-        let mut out = [0u64; 2];
-        for i in 0..2 {
-            let index = idx[i] as u64;
-            if index < 2 {
-                out[i] = data[index as usize];
-            }
+        unsafe {
+            let x = vreinterpretq_u8_u64(vshlq_n_u64::<3>(indices));
+            let bcast = vqtbl1q_u8(x, vld1q_u8([0u8, 0, 0, 0, 0, 0, 0, 0, 8, 8, 8, 8, 8, 8, 8, 8].as_ptr()));
+            let idx = vaddq_u8(bcast, vld1q_u8([0u8, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7].as_ptr()));
+            vreinterpretq_u64_u8(vqtbl1q_u8(vreinterpretq_u8_u64(a), idx))
         }
-        self.load_u64(&out)
     }
 
     #[inline(always)]
     fn shuffle_u64(self, lo: Self::u64, hi: Self::u64, indices: Self::u64) -> Self::u64 {
-        let mut lo_data = [0u64; 2];
-        let mut hi_data = [0u64; 2];
-        let mut idx = [0u64; 2];
-        self.store_u64(&mut lo_data, lo);
-        self.store_u64(&mut hi_data, hi);
-        self.store_u64(&mut idx, indices);
-        let mut out = [0u64; 2];
-        for i in 0..2 {
-            let index = idx[i] as u64;
-            out[i] = if index < 2 {
-                lo_data[index as usize]
-            } else if index < 4 {
-                hi_data[(index - 2) as usize]
-            } else {
-                0
-            };
+        unsafe {
+            let x = vreinterpretq_u8_u64(vshlq_n_u64::<3>(indices));
+            let bcast = vqtbl1q_u8(x, vld1q_u8([0u8, 0, 0, 0, 0, 0, 0, 0, 8, 8, 8, 8, 8, 8, 8, 8].as_ptr()));
+            let idx = vaddq_u8(bcast, vld1q_u8([0u8, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7].as_ptr()));
+            vreinterpretq_u64_u8(vqtbl2q_u8(uint8x16x2_t(vreinterpretq_u8_u64(lo), vreinterpretq_u8_u64(hi)), idx))
         }
-        self.load_u64(&out)
     }
 
     #[inline(always)]
@@ -2699,56 +2501,23 @@ impl IntegerSimd for Neon {
     #[inline(always)]
     fn extract_i64<const LANE: usize>(self, v: Self::i64) -> i64 {
         assert!(LANE < 2);
-        let mut data = [0i64; 2];
-        self.store_i64(&mut data, v);
-        data[LANE]
+        self.extract_u64::<LANE>(unsafe { vreinterpretq_u64_s64(v) }) as i64
     }
 
     #[inline(always)]
     fn insert_i64<const LANE: usize>(self, v: Self::i64, x: i64) -> Self::i64 {
         assert!(LANE < 2);
-        let mut data = [0i64; 2];
-        self.store_i64(&mut data, v);
-        data[LANE] = x;
-        self.load_i64(&data)
+        unsafe { vreinterpretq_s64_u64(self.insert_u64::<LANE>(vreinterpretq_u64_s64(v), x as u64)) }
     }
 
     #[inline(always)]
     fn permute_i64(self, a: Self::i64, indices: Self::u64) -> Self::i64 {
-        let mut data = [0i64; 2];
-        let mut idx = [0u64; 2];
-        self.store_i64(&mut data, a);
-        self.store_u64(&mut idx, indices);
-        let mut out = [0i64; 2];
-        for i in 0..2 {
-            let index = idx[i] as u64;
-            if index < 2 {
-                out[i] = data[index as usize];
-            }
-        }
-        self.load_i64(&out)
+        unsafe { vreinterpretq_s64_u64(self.permute_u64(vreinterpretq_u64_s64(a), indices)) }
     }
 
     #[inline(always)]
     fn shuffle_i64(self, lo: Self::i64, hi: Self::i64, indices: Self::u64) -> Self::i64 {
-        let mut lo_data = [0i64; 2];
-        let mut hi_data = [0i64; 2];
-        let mut idx = [0u64; 2];
-        self.store_i64(&mut lo_data, lo);
-        self.store_i64(&mut hi_data, hi);
-        self.store_u64(&mut idx, indices);
-        let mut out = [0i64; 2];
-        for i in 0..2 {
-            let index = idx[i] as u64;
-            out[i] = if index < 2 {
-                lo_data[index as usize]
-            } else if index < 4 {
-                hi_data[(index - 2) as usize]
-            } else {
-                0
-            };
-        }
-        self.load_i64(&out)
+        unsafe { vreinterpretq_s64_u64(self.shuffle_u64(vreinterpretq_u64_s64(lo), vreinterpretq_u64_s64(hi), indices)) }
     }
 }
 

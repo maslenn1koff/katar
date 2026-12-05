@@ -1152,14 +1152,10 @@ impl IntegerSimd for Wasm {
 
     #[inline(always)]
     fn mul_u8(self, a: Self::u8, b: Self::u8) -> Self::u8 {
-        let mut x = [0u8; 16];
-        let mut y = [0u8; 16];
-        self.store_u8(&mut x, a);
-        self.store_u8(&mut y, b);
-        for (dst, src) in x.iter_mut().zip(y.iter()) {
-            *dst = dst.wrapping_mul(*src);
-        }
-        self.load_u8(&x)
+        let mask = i16x8_splat(0x00FF);
+        let lo = i16x8_mul(v128_and(a, mask), v128_and(b, mask));
+        let hi = i16x8_mul(u16x8_shr(a, 8), u16x8_shr(b, 8));
+        v128_or(v128_and(lo, mask), i16x8_shl(hi, 8))
     }
 
     #[inline(always)]
@@ -1219,14 +1215,7 @@ impl IntegerSimd for Wasm {
 
     #[inline(always)]
     fn mul_i8(self, a: Self::i8, b: Self::i8) -> Self::i8 {
-        let mut x = [0i8; 16];
-        let mut y = [0i8; 16];
-        self.store_i8(&mut x, a);
-        self.store_i8(&mut y, b);
-        for (dst, src) in x.iter_mut().zip(y.iter()) {
-            *dst = dst.wrapping_mul(*src);
-        }
-        self.load_i8(&x)
+        self.mul_u8(a, b)
     }
 
     #[inline(always)]
@@ -1569,26 +1558,16 @@ impl IntegerSimd for Wasm {
 
     #[inline(always)]
     fn min_u64(self, a: Self::u64, b: Self::u64) -> Self::u64 {
-        let mut x = [0u64; 2];
-        let mut y = [0u64; 2];
-        self.store_u64(&mut x, a);
-        self.store_u64(&mut y, b);
-        for (dst, src) in x.iter_mut().zip(y.iter()) {
-            *dst = (*dst).min(*src);
-        }
-        self.load_u64(&x)
+        let k = i64x2_splat(i64::MIN);
+        let mask = i64x2_gt(v128_xor(a, k), v128_xor(b, k));
+        v128_bitselect(b, a, mask)
     }
 
     #[inline(always)]
     fn max_u64(self, a: Self::u64, b: Self::u64) -> Self::u64 {
-        let mut x = [0u64; 2];
-        let mut y = [0u64; 2];
-        self.store_u64(&mut x, a);
-        self.store_u64(&mut y, b);
-        for (dst, src) in x.iter_mut().zip(y.iter()) {
-            *dst = (*dst).max(*src);
-        }
-        self.load_u64(&x)
+        let k = i64x2_splat(i64::MIN);
+        let mask = i64x2_gt(v128_xor(a, k), v128_xor(b, k));
+        v128_bitselect(a, b, mask)
     }
 
     #[inline(always)]
@@ -1661,26 +1640,12 @@ impl IntegerSimd for Wasm {
 
     #[inline(always)]
     fn min_i64(self, a: Self::i64, b: Self::i64) -> Self::i64 {
-        let mut x = [0i64; 2];
-        let mut y = [0i64; 2];
-        self.store_i64(&mut x, a);
-        self.store_i64(&mut y, b);
-        for (dst, src) in x.iter_mut().zip(y.iter()) {
-            *dst = (*dst).min(*src);
-        }
-        self.load_i64(&x)
+        v128_bitselect(b, a, i64x2_gt(a, b))
     }
 
     #[inline(always)]
     fn max_i64(self, a: Self::i64, b: Self::i64) -> Self::i64 {
-        let mut x = [0i64; 2];
-        let mut y = [0i64; 2];
-        self.store_i64(&mut x, a);
-        self.store_i64(&mut y, b);
-        for (dst, src) in x.iter_mut().zip(y.iter()) {
-            *dst = (*dst).max(*src);
-        }
-        self.load_i64(&x)
+        v128_bitselect(a, b, i64x2_gt(a, b))
     }
 
     #[inline(always)]
@@ -2544,24 +2509,7 @@ impl IntegerSimd for Wasm {
 
     #[inline(always)]
     fn shuffle_u8(self, lo: Self::u8, hi: Self::u8, idx: Self::u8) -> Self::u8 {
-        let mut lo_data = [0u8; 16];
-        let mut hi_data = [0u8; 16];
-        let mut indices = [0u8; 16];
-        self.store_u8(&mut lo_data, lo);
-        self.store_u8(&mut hi_data, hi);
-        self.store_u8(&mut indices, idx);
-        let mut out = [0u8; 16];
-        for i in 0..16 {
-            let index = indices[i] as u64;
-            out[i] = if index < 16 {
-                lo_data[index as usize]
-            } else if index < 32 {
-                hi_data[(index - 16) as usize]
-            } else {
-                0
-            };
-        }
-        self.load_u8(&out)
+        v128_or(i8x16_swizzle(lo, idx), i8x16_swizzle(hi, i8x16_sub(idx, i8x16_splat(16))))
     }
 
     #[inline(always)]
@@ -2576,40 +2524,14 @@ impl IntegerSimd for Wasm {
 
     #[inline(always)]
     fn permute_u16(self, a: Self::u16, idx: Self::u16) -> Self::u16 {
-        let mut data = [0u16; 8];
-        let mut indices = [0u16; 8];
-        self.store_u16(&mut data, a);
-        self.store_u16(&mut indices, idx);
-        let mut out = [0u16; 8];
-        for i in 0..8 {
-            let index = indices[i] as u64;
-            if index < 8 {
-                out[i] = data[index as usize];
-            }
-        }
-        self.load_u16(&out)
+        let bytes = i16x8_add(i16x8_mul(idx, i16x8_splat(0x0202)), i16x8_splat(0x0100));
+        i8x16_swizzle(a, bytes)
     }
 
     #[inline(always)]
     fn shuffle_u16(self, lo: Self::u16, hi: Self::u16, idx: Self::u16) -> Self::u16 {
-        let mut lo_data = [0u16; 8];
-        let mut hi_data = [0u16; 8];
-        let mut indices = [0u16; 8];
-        self.store_u16(&mut lo_data, lo);
-        self.store_u16(&mut hi_data, hi);
-        self.store_u16(&mut indices, idx);
-        let mut out = [0u16; 8];
-        for i in 0..8 {
-            let index = indices[i] as u64;
-            out[i] = if index < 8 {
-                lo_data[index as usize]
-            } else if index < 16 {
-                hi_data[(index - 8) as usize]
-            } else {
-                0
-            };
-        }
-        self.load_u16(&out)
+        let bytes = i16x8_add(i16x8_mul(idx, i16x8_splat(0x0202)), i16x8_splat(0x0100));
+        v128_or(i8x16_swizzle(lo, bytes), i8x16_swizzle(hi, i8x16_sub(bytes, i8x16_splat(16))))
     }
 
     #[inline(always)]
@@ -2624,40 +2546,14 @@ impl IntegerSimd for Wasm {
 
     #[inline(always)]
     fn permute_u32(self, a: Self::u32, idx: Self::u32) -> Self::u32 {
-        let mut data = [0u32; 4];
-        let mut indices = [0u32; 4];
-        self.store_u32(&mut data, a);
-        self.store_u32(&mut indices, idx);
-        let mut out = [0u32; 4];
-        for i in 0..4 {
-            let index = indices[i] as u64;
-            if index < 4 {
-                out[i] = data[index as usize];
-            }
-        }
-        self.load_u32(&out)
+        let bytes = i32x4_add(i32x4_mul(idx, i32x4_splat(0x04040404)), i32x4_splat(0x03020100));
+        i8x16_swizzle(a, bytes)
     }
 
     #[inline(always)]
     fn shuffle_u32(self, lo: Self::u32, hi: Self::u32, idx: Self::u32) -> Self::u32 {
-        let mut lo_data = [0u32; 4];
-        let mut hi_data = [0u32; 4];
-        let mut indices = [0u32; 4];
-        self.store_u32(&mut lo_data, lo);
-        self.store_u32(&mut hi_data, hi);
-        self.store_u32(&mut indices, idx);
-        let mut out = [0u32; 4];
-        for i in 0..4 {
-            let index = indices[i] as u64;
-            out[i] = if index < 4 {
-                lo_data[index as usize]
-            } else if index < 8 {
-                hi_data[(index - 4) as usize]
-            } else {
-                0
-            };
-        }
-        self.load_u32(&out)
+        let bytes = i32x4_add(i32x4_mul(idx, i32x4_splat(0x04040404)), i32x4_splat(0x03020100));
+        v128_or(i8x16_swizzle(lo, bytes), i8x16_swizzle(hi, i8x16_sub(bytes, i8x16_splat(16))))
     }
 
     #[inline(always)]
@@ -2672,40 +2568,16 @@ impl IntegerSimd for Wasm {
 
     #[inline(always)]
     fn permute_u64(self, a: Self::u64, idx: Self::u64) -> Self::u64 {
-        let mut data = [0u64; 2];
-        let mut indices = [0u64; 2];
-        self.store_u64(&mut data, a);
-        self.store_u64(&mut indices, idx);
-        let mut out = [0u64; 2];
-        for i in 0..2 {
-            let index = indices[i];
-            if index < 2 {
-                out[i] = data[index as usize];
-            }
-        }
-        self.load_u64(&out)
+        let bcast = i8x16_shuffle::<0, 0, 0, 0, 0, 0, 0, 0, 8, 8, 8, 8, 8, 8, 8, 8>(i64x2_shl(idx, 3), i64x2_shl(idx, 3));
+        let bytes = i8x16_add(bcast, i64x2_splat(0x0706050403020100));
+        i8x16_swizzle(a, bytes)
     }
 
     #[inline(always)]
     fn shuffle_u64(self, lo: Self::u64, hi: Self::u64, idx: Self::u64) -> Self::u64 {
-        let mut lo_data = [0u64; 2];
-        let mut hi_data = [0u64; 2];
-        let mut indices = [0u64; 2];
-        self.store_u64(&mut lo_data, lo);
-        self.store_u64(&mut hi_data, hi);
-        self.store_u64(&mut indices, idx);
-        let mut out = [0u64; 2];
-        for i in 0..2 {
-            let index = indices[i];
-            out[i] = if index < 2 {
-                lo_data[index as usize]
-            } else if index < 4 {
-                hi_data[(index - 2) as usize]
-            } else {
-                0
-            };
-        }
-        self.load_u64(&out)
+        let bcast = i8x16_shuffle::<0, 0, 0, 0, 0, 0, 0, 0, 8, 8, 8, 8, 8, 8, 8, 8>(i64x2_shl(idx, 3), i64x2_shl(idx, 3));
+        let bytes = i8x16_add(bcast, i64x2_splat(0x0706050403020100));
+        v128_or(i8x16_swizzle(lo, bytes), i8x16_swizzle(hi, i8x16_sub(bytes, i8x16_splat(16))))
     }
 
     #[inline(always)]

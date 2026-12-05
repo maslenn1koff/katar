@@ -644,35 +644,25 @@ impl FloatSimd for Sse4_1 {
     #[inline(always)]
     fn extract_f32<const LANE: usize>(self, v: Self::f32) -> f32 {
         assert!(LANE < 4);
-        let mut data = [0.0f32; 4];
-        self.store_f32(&mut data, v);
-        data[LANE]
+        unsafe { f32::from_bits(self.extract_u32::<LANE>(_mm_castps_si128(v))) }
     }
 
     #[inline(always)]
     fn insert_f32<const LANE: usize>(self, v: Self::f32, x: f32) -> Self::f32 {
         assert!(LANE < 4);
-        let mut data = [0.0f32; 4];
-        self.store_f32(&mut data, v);
-        data[LANE] = x;
-        self.load_f32(&data)
+        unsafe { _mm_castsi128_ps(self.insert_u32::<LANE>(_mm_castps_si128(v), x.to_bits())) }
     }
 
     #[inline(always)]
     fn extract_f64<const LANE: usize>(self, v: Self::f64) -> f64 {
         assert!(LANE < 2);
-        let mut data = [0.0f64; 2];
-        self.store_f64(&mut data, v);
-        data[LANE]
+        unsafe { f64::from_bits(self.extract_u64::<LANE>(_mm_castpd_si128(v))) }
     }
 
     #[inline(always)]
     fn insert_f64<const LANE: usize>(self, v: Self::f64, x: f64) -> Self::f64 {
         assert!(LANE < 2);
-        let mut data = [0.0f64; 2];
-        self.store_f64(&mut data, v);
-        data[LANE] = x;
-        self.load_f64(&data)
+        unsafe { _mm_castsi128_pd(self.insert_u64::<LANE>(_mm_castpd_si128(v), x.to_bits())) }
     }
 }
 
@@ -1092,14 +1082,12 @@ impl IntegerSimd for Sse4_1 {
 
     #[inline(always)]
     fn mul_u8(self, a: Self::u8, b: Self::u8) -> Self::u8 {
-        let mut x = [0u8; 16];
-        let mut y = [0u8; 16];
-        self.store_u8(&mut x, a);
-        self.store_u8(&mut y, b);
-        for (dst, src) in x.iter_mut().zip(y.iter()) {
-            *dst = dst.wrapping_mul(*src);
+        unsafe {
+            let mask = _mm_set1_epi16(0x00FF);
+            let lo = _mm_mullo_epi16(_mm_and_si128(a, mask), _mm_and_si128(b, mask));
+            let hi = _mm_mullo_epi16(_mm_srli_epi16::<8>(a), _mm_srli_epi16::<8>(b));
+            _mm_or_si128(_mm_and_si128(lo, mask), _mm_slli_epi16::<8>(hi))
         }
-        self.load_u8(&x)
     }
 
     #[inline(always)]
@@ -1159,14 +1147,7 @@ impl IntegerSimd for Sse4_1 {
 
     #[inline(always)]
     fn mul_i8(self, a: Self::i8, b: Self::i8) -> Self::i8 {
-        let mut x = [0i8; 16];
-        let mut y = [0i8; 16];
-        self.store_i8(&mut x, a);
-        self.store_i8(&mut y, b);
-        for (dst, src) in x.iter_mut().zip(y.iter()) {
-            *dst = dst.wrapping_mul(*src);
-        }
-        self.load_i8(&x)
+        self.mul_u8(a, b)
     }
 
     #[inline(always)]
@@ -2248,18 +2229,16 @@ impl IntegerSimd for Sse4_1 {
     #[inline(always)]
     fn extract_u8<const LANE: usize>(self, v: Self::u8) -> u8 {
         assert!(LANE < 16);
-        let mut data = [0u8; 16];
-        self.store_u8(&mut data, v);
-        data[LANE]
+        unsafe { _mm_cvtsi128_si32(_mm_shuffle_epi8(v, _mm_set1_epi8(LANE as i8))) as u8 }
     }
 
     #[inline(always)]
     fn insert_u8<const LANE: usize>(self, v: Self::u8, x: u8) -> Self::u8 {
         assert!(LANE < 16);
-        let mut data = [0u8; 16];
-        self.store_u8(&mut data, v);
-        data[LANE] = x;
-        self.load_u8(&data)
+        unsafe {
+            let mask = _mm_cmpeq_epi8(_mm_setr_epi8(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15), _mm_set1_epi8(LANE as i8));
+            _mm_blendv_epi8(v, _mm_set1_epi8(x as i8), mask)
+        }
     }
 
     #[inline(always)]
@@ -2350,18 +2329,13 @@ impl IntegerSimd for Sse4_1 {
     #[inline(always)]
     fn extract_i8<const LANE: usize>(self, v: Self::i8) -> i8 {
         assert!(LANE < 16);
-        let mut data = [0i8; 16];
-        self.store_i8(&mut data, v);
-        data[LANE]
+        self.extract_u8::<LANE>(v) as i8
     }
 
     #[inline(always)]
     fn insert_i8<const LANE: usize>(self, v: Self::i8, x: i8) -> Self::i8 {
         assert!(LANE < 16);
-        let mut data = [0i8; 16];
-        self.store_i8(&mut data, v);
-        data[LANE] = x;
-        self.load_i8(&data)
+        self.insert_u8::<LANE>(v, x as u8)
     }
 
     #[inline(always)]
@@ -2452,18 +2426,19 @@ impl IntegerSimd for Sse4_1 {
     #[inline(always)]
     fn extract_u16<const LANE: usize>(self, v: Self::u16) -> u16 {
         assert!(LANE < 8);
-        let mut data = [0u16; 8];
-        self.store_u16(&mut data, v);
-        data[LANE]
+        unsafe {
+            let idx = _mm_add_epi8(_mm_set1_epi8((LANE * 2) as i8), _mm_setr_epi8(0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1));
+            _mm_cvtsi128_si32(_mm_shuffle_epi8(v, idx)) as u16
+        }
     }
 
     #[inline(always)]
     fn insert_u16<const LANE: usize>(self, v: Self::u16, x: u16) -> Self::u16 {
         assert!(LANE < 8);
-        let mut data = [0u16; 8];
-        self.store_u16(&mut data, v);
-        data[LANE] = x;
-        self.load_u16(&data)
+        unsafe {
+            let mask = _mm_cmpeq_epi16(_mm_setr_epi16(0, 1, 2, 3, 4, 5, 6, 7), _mm_set1_epi16(LANE as i16));
+            _mm_blendv_epi8(v, _mm_set1_epi16(x as i16), mask)
+        }
     }
 
     #[inline(always)]
@@ -2554,18 +2529,13 @@ impl IntegerSimd for Sse4_1 {
     #[inline(always)]
     fn extract_i16<const LANE: usize>(self, v: Self::i16) -> i16 {
         assert!(LANE < 8);
-        let mut data = [0i16; 8];
-        self.store_i16(&mut data, v);
-        data[LANE]
+        self.extract_u16::<LANE>(v) as i16
     }
 
     #[inline(always)]
     fn insert_i16<const LANE: usize>(self, v: Self::i16, x: i16) -> Self::i16 {
         assert!(LANE < 8);
-        let mut data = [0i16; 8];
-        self.store_i16(&mut data, v);
-        data[LANE] = x;
-        self.load_i16(&data)
+        self.insert_u16::<LANE>(v, x as u16)
     }
 
     #[inline(always)]
@@ -2656,18 +2626,19 @@ impl IntegerSimd for Sse4_1 {
     #[inline(always)]
     fn extract_u32<const LANE: usize>(self, v: Self::u32) -> u32 {
         assert!(LANE < 4);
-        let mut data = [0u32; 4];
-        self.store_u32(&mut data, v);
-        data[LANE]
+        unsafe {
+            let idx = _mm_add_epi8(_mm_set1_epi8((LANE * 4) as i8), _mm_setr_epi8(0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3));
+            _mm_cvtsi128_si32(_mm_shuffle_epi8(v, idx)) as u32
+        }
     }
 
     #[inline(always)]
     fn insert_u32<const LANE: usize>(self, v: Self::u32, x: u32) -> Self::u32 {
         assert!(LANE < 4);
-        let mut data = [0u32; 4];
-        self.store_u32(&mut data, v);
-        data[LANE] = x;
-        self.load_u32(&data)
+        unsafe {
+            let mask = _mm_cmpeq_epi32(_mm_setr_epi32(0, 1, 2, 3), _mm_set1_epi32(LANE as i32));
+            _mm_blendv_epi8(v, _mm_set1_epi32(x as i32), mask)
+        }
     }
 
     #[inline(always)]
@@ -2758,18 +2729,13 @@ impl IntegerSimd for Sse4_1 {
     #[inline(always)]
     fn extract_i32<const LANE: usize>(self, v: Self::i32) -> i32 {
         assert!(LANE < 4);
-        let mut data = [0i32; 4];
-        self.store_i32(&mut data, v);
-        data[LANE]
+        self.extract_u32::<LANE>(v) as i32
     }
 
     #[inline(always)]
     fn insert_i32<const LANE: usize>(self, v: Self::i32, x: i32) -> Self::i32 {
         assert!(LANE < 4);
-        let mut data = [0i32; 4];
-        self.store_i32(&mut data, v);
-        data[LANE] = x;
-        self.load_i32(&data)
+        self.insert_u32::<LANE>(v, x as u32)
     }
 
     #[inline(always)]
@@ -2860,18 +2826,22 @@ impl IntegerSimd for Sse4_1 {
     #[inline(always)]
     fn extract_u64<const LANE: usize>(self, v: Self::u64) -> u64 {
         assert!(LANE < 2);
-        let mut data = [0u64; 2];
-        self.store_u64(&mut data, v);
-        data[LANE]
+        unsafe {
+            let idx = _mm_add_epi8(_mm_set1_epi8((LANE * 8) as i8), _mm_setr_epi8(0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7));
+            let shuffled = _mm_shuffle_epi8(v, idx);
+            let lo = _mm_cvtsi128_si32(shuffled) as u32 as u64;
+            let hi = _mm_cvtsi128_si32(_mm_srli_si128::<4>(shuffled)) as u32 as u64;
+            (hi << 32) | lo
+        }
     }
 
     #[inline(always)]
     fn insert_u64<const LANE: usize>(self, v: Self::u64, x: u64) -> Self::u64 {
         assert!(LANE < 2);
-        let mut data = [0u64; 2];
-        self.store_u64(&mut data, v);
-        data[LANE] = x;
-        self.load_u64(&data)
+        unsafe {
+            let mask = _mm_cmpeq_epi64(_mm_set_epi64x(1, 0), _mm_set1_epi64x(LANE as i64));
+            _mm_blendv_epi8(v, _mm_set1_epi64x(x as i64), mask)
+        }
     }
 
     #[inline(always)]
@@ -2962,18 +2932,13 @@ impl IntegerSimd for Sse4_1 {
     #[inline(always)]
     fn extract_i64<const LANE: usize>(self, v: Self::i64) -> i64 {
         assert!(LANE < 2);
-        let mut data = [0i64; 2];
-        self.store_i64(&mut data, v);
-        data[LANE]
+        self.extract_u64::<LANE>(v) as i64
     }
 
     #[inline(always)]
     fn insert_i64<const LANE: usize>(self, v: Self::i64, x: i64) -> Self::i64 {
         assert!(LANE < 2);
-        let mut data = [0i64; 2];
-        self.store_i64(&mut data, v);
-        data[LANE] = x;
-        self.load_i64(&data)
+        self.insert_u64::<LANE>(v, x as u64)
     }
 
     #[inline(always)]
