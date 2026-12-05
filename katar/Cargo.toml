@@ -14,9 +14,14 @@ default = []
 avx512 = []
 
 [dev-dependencies]
-criterion = "0.8"
 fearless_simd = "1.3"
 pulp = "0.22"
+
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+criterion = "0.8"
+
+[target.'cfg(target_arch = "wasm32")'.dev-dependencies]
+criterion = { version = "0.8", default-features = false, features = ["cargo_bench_support"] }
 
 [[bench]]
 name = "ascii"
