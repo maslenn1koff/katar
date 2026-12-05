@@ -29,6 +29,8 @@ enum Backend {
     Avx512Ex,
     #[cfg(target_arch = "aarch64")]
     Neon,
+    #[cfg(all(target_arch = "wasm32", target_feature = "simd128"))]
+    Wasm32,
 }
 
 /// An operation that can be executed using a SIMD backend.
@@ -60,6 +62,16 @@ impl SimdContext {
             Self::with_neon()
         }
 
+        #[cfg(all(target_arch = "wasm32", target_feature = "simd128"))]
+        {
+            Self::with_wasm32()
+        }
+
+        #[cfg(all(target_arch = "wasm32", not(target_feature = "simd128")))]
+        {
+            Self::with_fallback()
+        }
+
         #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
         {
             #[cfg(feature = "avx512")]
@@ -77,7 +89,7 @@ impl SimdContext {
             }
         }
 
-        #[cfg(not(any(target_arch = "x86", target_arch = "x86_64", target_arch = "aarch64")))]
+        #[cfg(not(any(target_arch = "x86", target_arch = "x86_64", target_arch = "aarch64", target_arch = "wasm32")))]
         Self::with_fallback()
     }
 
@@ -90,6 +102,12 @@ impl SimdContext {
     #[cfg(target_arch = "aarch64")]
     pub fn with_neon() -> Self {
         Self { backend: Backend::Neon }
+    }
+
+    /// Create with WASM32 backend.
+    #[cfg(all(target_arch = "wasm32", target_feature = "simd128"))]
+    pub fn with_wasm32() -> Self {
+        Self { backend: Backend::Wasm32 }
     }
 
     /// Create with SSE2 backend.
@@ -151,6 +169,8 @@ impl SimdContext {
             Backend::Sse2 => unsafe { backend::trampoline::trampoline_sse2(op) },
             #[cfg(target_arch = "aarch64")]
             Backend::Neon => unsafe { backend::trampoline::trampoline_neon(op) },
+            #[cfg(all(target_arch = "wasm32", target_feature = "simd128"))]
+            Backend::Wasm32 => op.call(backend::wasm32::Wasm),
             Backend::ScalarFallback => op.call(backend::fallback::Scalar),
         }
     }
@@ -249,5 +269,18 @@ mod tests {
     #[test]
     fn simd_context_dispatches_neon() {
         assert_eq!(SimdContext::with_neon().dispatch(Answer), 42);
+    }
+
+    #[cfg(all(target_arch = "wasm32", target_feature = "simd128"))]
+    #[test]
+    fn simd_context_dispatches_wasm32() {
+        assert_eq!(SimdContext::with_wasm32().dispatch(Answer), 42);
+        assert!(matches!(SimdContext::new().backend, super::Backend::Wasm32));
+    }
+
+    #[cfg(all(target_arch = "wasm32", not(target_feature = "simd128")))]
+    #[test]
+    fn simd_context_falls_back_without_simd128() {
+        assert!(matches!(SimdContext::new().backend, super::Backend::ScalarFallback));
     }
 }

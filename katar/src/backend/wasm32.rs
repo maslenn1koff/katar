@@ -1,3 +1,5 @@
+#![cfg_attr(not(target_feature = "simd128"), allow(dead_code))]
+
 use crate::traits::{FloatSimd, IntegerSimd, MaskSimd, Simd};
 use core::arch::wasm32::*;
 
