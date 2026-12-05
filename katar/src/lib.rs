@@ -6,9 +6,11 @@ pub use core_detect::is_x86_feature_detected;
 
 mod backend;
 pub mod traits;
+pub mod utils;
 
 pub mod prelude {
     pub use crate::traits::*;
+    pub use crate::utils::*;
     pub use crate::{SimdContext, SimdOp};
 }
 
