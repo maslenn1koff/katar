@@ -637,3 +637,6 @@ backend_tests!(
 
 #[cfg(target_arch = "aarch64")]
 backend_tests!(neon, crate::backend::aarch64::neon::Neon);
+
+#[cfg(all(target_arch = "wasm32", target_feature = "simd128"))]
+backend_tests!(wasm32, crate::backend::wasm32::Wasm);

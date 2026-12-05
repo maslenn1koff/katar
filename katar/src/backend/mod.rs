@@ -1,5 +1,8 @@
 pub mod fallback;
 
+#[cfg(target_arch = "wasm32")]
+pub mod wasm32;
+
 #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
 pub mod x86;
 
