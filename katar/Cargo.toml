@@ -10,7 +10,7 @@ readme = "README.md"
 repository = "https://github.com/maslenn1koff/katar"
 documentation = "https://docs.rs/katar"
 keywords = ["simd", "sse", "avx", "neon", "wasm"]
-categories = ["hardware-support", "no-std", "performance", "wasm"]
+categories = ["hardware-support", "no-std", "wasm"]
 
 [package.metadata.docs.rs]
 all-features = true
