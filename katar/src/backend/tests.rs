@@ -600,11 +600,7 @@ macro_rules! backend_tests {
 backend_tests!(scalar_fallback, Scalar);
 
 #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
-backend_tests!(
-    sse2,
-    crate::backend::x86::sse2::Sse2,
-    crate::is_x86_feature_detected!("sse2")
-);
+backend_tests!(sse2, crate::backend::x86::sse2::Sse2, crate::is_x86_feature_detected!("sse2"));
 
 #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
 backend_tests!(
@@ -624,9 +620,7 @@ backend_tests!(
 backend_tests!(
     avx512,
     crate::backend::x86::avx512::Avx512Software::new(),
-    crate::is_x86_feature_detected!("avx512f")
-        && crate::is_x86_feature_detected!("avx512bw")
-        && crate::is_x86_feature_detected!("avx512dq")
+    crate::is_x86_feature_detected!("avx512f") && crate::is_x86_feature_detected!("avx512bw") && crate::is_x86_feature_detected!("avx512dq")
 );
 
 #[cfg(all(feature = "avx512", any(target_arch = "x86", target_arch = "x86_64")))]

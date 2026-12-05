@@ -151,6 +151,8 @@ jobs:
         run: |
           curl https://wasmtime.dev/install.sh -sSf | bash
           echo "$HOME/.wasmtime/bin" >> "$GITHUB_PATH"
+          "$HOME/.wasmtime/bin/wasmtime" --version
+          sudo ln -sf "$HOME/.wasmtime/bin/wasmtime" /usr/local/bin/wasmtime
 
       - name: Cache
         uses: Swatinem/rust-cache@v2

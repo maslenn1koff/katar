@@ -2850,7 +2850,9 @@ impl IntegerSimd for Avx2Fma {
             let hi = _mm256_extracti128_si256::<1>(a);
             let s = _mm_add_epi64(lo, hi);
             let s = _mm_add_epi64(s, _mm_srli_si128::<8>(s));
-            _mm_cvtsi128_si64(s) as u64
+            let lo = _mm_cvtsi128_si32(s) as u32 as u64;
+            let hi = _mm_extract_epi32::<1>(s) as u32 as u64;
+            (hi << 32) | lo
         }
     }
 
@@ -2940,7 +2942,9 @@ impl IntegerSimd for Avx2Fma {
             let hi = _mm256_extracti128_si256::<1>(a);
             let s = _mm_add_epi64(lo, hi);
             let s = _mm_add_epi64(s, _mm_srli_si128::<8>(s));
-            _mm_cvtsi128_si64(s)
+            let lo = _mm_cvtsi128_si32(s) as u32 as u64;
+            let hi = _mm_extract_epi32::<1>(s) as u32 as u64;
+            ((hi << 32) | lo) as i64
         }
     }
 
