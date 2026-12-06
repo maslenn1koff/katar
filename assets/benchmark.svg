@@ -50,17 +50,17 @@
     <text x="400" y="724" text-anchor="middle" class="muted" font-size="16">Input length</text>
     <text x="89" y="465" transform="rotate(-90 89 465)" text-anchor="middle" class="muted" font-size="15">Nanoseconds · log scale</text>
 
-    <path d="M150 530.0 L275 459.7 L400 377.1 L525 337.7 L650 298.0" fill="none" class="fearless" stroke-width="3.5" stroke-dasharray="9 7" stroke-linecap="round" stroke-linejoin="round"/>
-    <path d="M150 604.8 L275 464.4 L400 380.5 L525 340.4 L650 299.5" fill="none" class="pulp" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
-    <path d="M150 604.0 L275 464.2 L400 381.6 L525 342.0 L650 300.7" fill="none" class="katar" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M150 603.3 L275 457.1 L400 375.4 L525 335.9 L650 296.9" fill="none" class="fearless" stroke-width="3.5" stroke-dasharray="9 7" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M150 604.0 L275 460.8 L400 379.3 L525 337.8 L650 297.6" fill="none" class="pulp" stroke-width="4" stroke-dasharray="3 5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M150 609.9 L275 462.0 L400 378.9 L525 338.2 L650 298.7" fill="none" class="katar" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
     <g fill="#8065b2" stroke="#fbf8ef" stroke-width="2">
-      <path d="M150 524 L156 530 L150 536 L144 530 Z"/><path d="M275 453.7 L281 459.7 L275 465.7 L269 459.7 Z"/><path d="M400 371.1 L406 377.1 L400 383.1 L394 377.1 Z"/><path d="M525 331.7 L531 337.7 L525 343.7 L519 337.7 Z"/><path d="M650 292 L656 298 L650 304 L644 298 Z"/>
+      <path d="M150 597.3 L156 603.3 L150 609.3 L144 603.3 Z"/><path d="M275 451.1 L281 457.1 L275 463.1 L269 457.1 Z"/><path d="M400 369.4 L406 375.4 L400 381.4 L394 375.4 Z"/><path d="M525 329.9 L531 335.9 L525 341.9 L519 335.9 Z"/><path d="M650 290.9 L656 296.9 L650 302.9 L644 296.9 Z"/>
     </g>
     <g fill="#e78347" stroke="#fbf8ef" stroke-width="2">
-      <circle cx="150" cy="604.8" r="5"/><circle cx="275" cy="464.4" r="5"/><circle cx="400" cy="380.5" r="5"/><circle cx="525" cy="340.4" r="5"/><circle cx="650" cy="299.5" r="5"/>
+      <rect x="147" y="601.0" width="6" height="6"/><rect x="272" y="457.8" width="6" height="6"/><rect x="397" y="376.3" width="6" height="6"/><rect x="522" y="334.8" width="6" height="6"/><rect x="647" y="294.6" width="6" height="6"/>
     </g>
     <g fill="#178f8a" stroke="#fbf8ef" stroke-width="2">
-      <circle cx="150" cy="604.0" r="3.5"/><circle cx="275" cy="464.2" r="3.5"/><circle cx="400" cy="381.6" r="3.5"/><circle cx="525" cy="342.0" r="3.5"/><circle cx="650" cy="300.7" r="3.5"/>
+      <circle cx="150" cy="609.9" r="4.5"/><circle cx="275" cy="462.0" r="4.5"/><circle cx="400" cy="378.9" r="4.5"/><circle cx="525" cy="338.2" r="4.5"/><circle cx="650" cy="298.7" r="4.5"/>
     </g>
   </g>
 
@@ -90,17 +90,17 @@
     <text x="1100" y="724" text-anchor="middle" class="muted" font-size="16">Input length</text>
     <text x="789" y="465" transform="rotate(-90 789 465)" text-anchor="middle" class="muted" font-size="15">Nanoseconds · log scale</text>
 
-    <path d="M850 593.2 L975 410.9 L1100 385.4 L1225 325.5 L1350 269.6" fill="none" class="fearless" stroke-width="3.5" stroke-dasharray="9 7" stroke-linecap="round" stroke-linejoin="round"/>
-    <path d="M850 651.7 L975 484.3 L1100 386.8 L1225 327.8 L1350 269.6" fill="none" class="pulp" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
-    <path d="M850 644.0 L975 484.1 L1100 386.7 L1225 326.4 L1350 269.8" fill="none" class="katar" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M850 597.0 L975 509.8 L1100 390.5 L1225 329.9 L1350 287.6" fill="none" class="fearless" stroke-width="3.5" stroke-dasharray="9 7" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M850 659.0 L975 518.9 L1100 391.5 L1225 330.2 L1350 287.6" fill="none" class="pulp" stroke-width="4" stroke-dasharray="3 5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M850 652.1 L975 517.0 L1100 391.0 L1225 330.7 L1350 287.9" fill="none" class="katar" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
     <g fill="#8065b2" stroke="#fbf8ef" stroke-width="2">
-      <path d="M850 587.2 L856 593.2 L850 599.2 L844 593.2 Z"/><path d="M975 404.9 L981 410.9 L975 416.9 L969 410.9 Z"/><path d="M1100 379.4 L1106 385.4 L1100 391.4 L1094 385.4 Z"/><path d="M1225 319.5 L1231 325.5 L1225 331.5 L1219 325.5 Z"/><path d="M1350 263.6 L1356 269.6 L1350 275.6 L1344 269.6 Z"/>
+      <path d="M850 591.0 L856 597.0 L850 603.0 L844 597.0 Z"/><path d="M975 503.8 L981 509.8 L975 515.8 L969 509.8 Z"/><path d="M1100 384.5 L1106 390.5 L1100 396.5 L1094 390.5 Z"/><path d="M1225 323.9 L1231 329.9 L1225 335.9 L1219 329.9 Z"/><path d="M1350 281.6 L1356 287.6 L1350 293.6 L1344 287.6 Z"/>
     </g>
     <g fill="#e78347" stroke="#fbf8ef" stroke-width="2">
-      <circle cx="850" cy="651.7" r="5"/><circle cx="975" cy="484.3" r="5"/><circle cx="1100" cy="386.8" r="5"/><circle cx="1225" cy="327.8" r="5"/><circle cx="1350" cy="269.6" r="5"/>
+      <rect x="847" y="656.0" width="6" height="6"/><rect x="972" y="515.9" width="6" height="6"/><rect x="1097" y="388.5" width="6" height="6"/><rect x="1222" y="327.2" width="6" height="6"/><rect x="1347" y="284.6" width="6" height="6"/>
     </g>
     <g fill="#178f8a" stroke="#fbf8ef" stroke-width="2">
-      <circle cx="850" cy="644.0" r="3.5"/><circle cx="975" cy="484.1" r="3.5"/><circle cx="1100" cy="386.7" r="3.5"/><circle cx="1225" cy="326.4" r="3.5"/><circle cx="1350" cy="269.8" r="3.5"/>
+      <circle cx="850" cy="652.1" r="4.5"/><circle cx="975" cy="517.0" r="4.5"/><circle cx="1100" cy="391.0" r="4.5"/><circle cx="1225" cy="330.7" r="4.5"/><circle cx="1350" cy="287.9" r="4.5"/>
     </g>
   </g>
 
@@ -109,8 +109,8 @@
     <path d="M378 815 L438 815" fill="none" class="katar" stroke-width="4" stroke-linecap="round"/>
     <circle cx="408" cy="815" r="5" fill="#178f8a"/>
     <text x="451" y="822">katar</text>
-    <path d="M590 815 L650 815" fill="none" class="pulp" stroke-width="4" stroke-linecap="round"/>
-    <circle cx="620" cy="815" r="5" fill="#e78347"/>
+    <path d="M590 815 L650 815" fill="none" class="pulp" stroke-width="4" stroke-dasharray="3 5" stroke-linecap="round"/>
+    <rect x="617" y="812" width="6" height="6" fill="#e78347"/>
     <text x="663" y="822">pulp</text>
     <path d="M789 815 L849 815" fill="none" class="fearless" stroke-width="3.5" stroke-dasharray="9 7" stroke-linecap="round"/>
     <path d="M819 809 L825 815 L819 821 L813 815 Z" fill="#8065b2"/>
