@@ -1109,12 +1109,7 @@ impl<E: Avx512IntegerExt> IntegerSimd for Avx512F<E> {
 
     #[inline(always)]
     fn abs_i64(self, a: Self::i64) -> Self::i64 {
-        let mut data = [0i64; 8];
-        self.store_i64(&mut data, a);
-        for value in data.iter_mut() {
-            *value = value.wrapping_abs();
-        }
-        self.load_i64(&data)
+        unsafe { _mm512_abs_epi64(a) }
     }
 
     #[inline(always)]
@@ -1164,22 +1159,49 @@ impl<E: Avx512IntegerExt> IntegerSimd for Avx512F<E> {
 
     #[inline(always)]
     fn leading_zeros_u8(self, a: Self::u8) -> Self::u8 {
-        unsafe { E::leading_zeros_u8(a) }
+        let zero = self.splat_u8(0);
+        let mut x = a;
+        let mut count = zero;
+
+        let mask = self.le_u8(x, self.splat_u8(0x0F));
+        count = self.add_u8(count, self.select_u8(mask, self.splat_u8(4), zero));
+        x = self.select_u8(mask, self.shl_u8(x, 4), x);
+        let mask = self.le_u8(x, self.splat_u8(0x3F));
+        count = self.add_u8(count, self.select_u8(mask, self.splat_u8(2), zero));
+        x = self.select_u8(mask, self.shl_u8(x, 2), x);
+        let mask = self.le_u8(x, self.splat_u8(0x7F));
+        count = self.add_u8(count, self.select_u8(mask, self.splat_u8(1), zero));
+        self.select_u8(self.eq_u8(a, zero), self.splat_u8(8), count)
     }
 
     #[inline(always)]
     fn leading_zeros_i8(self, a: Self::i8) -> Self::i8 {
-        unsafe { E::leading_zeros_u8(a) }
+        self.leading_zeros_u8(a)
     }
 
     #[inline(always)]
     fn leading_zeros_u16(self, a: Self::u16) -> Self::u16 {
-        unsafe { E::leading_zeros_u16(a) }
+        let zero = self.splat_u16(0);
+        let mut x = a;
+        let mut count = zero;
+
+        let mask = self.le_u16(x, self.splat_u16(0x00FF));
+        count = self.add_u16(count, self.select_u16(mask, self.splat_u16(8), zero));
+        x = self.select_u16(mask, self.shl_u16(x, 8), x);
+        let mask = self.le_u16(x, self.splat_u16(0x0FFF));
+        count = self.add_u16(count, self.select_u16(mask, self.splat_u16(4), zero));
+        x = self.select_u16(mask, self.shl_u16(x, 4), x);
+        let mask = self.le_u16(x, self.splat_u16(0x3FFF));
+        count = self.add_u16(count, self.select_u16(mask, self.splat_u16(2), zero));
+        x = self.select_u16(mask, self.shl_u16(x, 2), x);
+        let mask = self.le_u16(x, self.splat_u16(0x7FFF));
+        count = self.add_u16(count, self.select_u16(mask, self.splat_u16(1), zero));
+        self.select_u16(self.eq_u16(a, zero), self.splat_u16(16), count)
     }
 
     #[inline(always)]
     fn leading_zeros_i16(self, a: Self::i16) -> Self::i16 {
-        unsafe { E::leading_zeros_u16(a) }
+        self.leading_zeros_u16(a)
     }
 
     #[inline(always)]
@@ -1254,14 +1276,12 @@ impl<E: Avx512IntegerExt> IntegerSimd for Avx512F<E> {
 
     #[inline(always)]
     fn mul_u8(self, a: Self::u8, b: Self::u8) -> Self::u8 {
-        let mut x = [0u8; 64];
-        let mut y = [0u8; 64];
-        self.store_u8(&mut x, a);
-        self.store_u8(&mut y, b);
-        for (dst, src) in x.iter_mut().zip(y.iter()) {
-            *dst = dst.wrapping_mul(*src);
+        unsafe {
+            let mask = _mm512_set1_epi16(0x00FF);
+            let lo = _mm512_mullo_epi16(_mm512_and_si512(a, mask), _mm512_and_si512(b, mask));
+            let hi = _mm512_mullo_epi16(_mm512_srli_epi16::<8>(a), _mm512_srli_epi16::<8>(b));
+            _mm512_or_si512(_mm512_and_si512(lo, mask), _mm512_slli_epi16::<8>(hi))
         }
-        self.load_u8(&x)
     }
 
     #[inline(always)]
@@ -1321,14 +1341,7 @@ impl<E: Avx512IntegerExt> IntegerSimd for Avx512F<E> {
 
     #[inline(always)]
     fn mul_i8(self, a: Self::i8, b: Self::i8) -> Self::i8 {
-        let mut x = [0i8; 64];
-        let mut y = [0i8; 64];
-        self.store_i8(&mut x, a);
-        self.store_i8(&mut y, b);
-        for (dst, src) in x.iter_mut().zip(y.iter()) {
-            *dst = dst.wrapping_mul(*src);
-        }
-        self.load_i8(&x)
+        self.mul_u8(a, b)
     }
 
     #[inline(always)]
@@ -1549,26 +1562,16 @@ impl<E: Avx512IntegerExt> IntegerSimd for Avx512F<E> {
 
     #[inline(always)]
     fn saturating_add_u32(self, a: Self::u32, b: Self::u32) -> Self::u32 {
-        let mut x = [0u32; 16];
-        let mut y = [0u32; 16];
-        self.store_u32(&mut x, a);
-        self.store_u32(&mut y, b);
-        for (dst, src) in x.iter_mut().zip(y.iter()) {
-            *dst = dst.saturating_add(*src);
-        }
-        self.load_u32(&x)
+        let sum = self.add_u32(a, b);
+        let overflow = self.lt_u32(sum, a);
+        self.select_u32(overflow, self.splat_u32(u32::MAX), sum)
     }
 
     #[inline(always)]
     fn saturating_sub_u32(self, a: Self::u32, b: Self::u32) -> Self::u32 {
-        let mut x = [0u32; 16];
-        let mut y = [0u32; 16];
-        self.store_u32(&mut x, a);
-        self.store_u32(&mut y, b);
-        for (dst, src) in x.iter_mut().zip(y.iter()) {
-            *dst = dst.saturating_sub(*src);
-        }
-        self.load_u32(&x)
+        let difference = self.sub_u32(a, b);
+        let underflow = self.lt_u32(a, b);
+        self.select_u32(underflow, self.splat_u32(0), difference)
     }
 
     #[inline(always)]
@@ -1629,26 +1632,26 @@ impl<E: Avx512IntegerExt> IntegerSimd for Avx512F<E> {
 
     #[inline(always)]
     fn saturating_add_i32(self, a: Self::i32, b: Self::i32) -> Self::i32 {
-        let mut x = [0i32; 16];
-        let mut y = [0i32; 16];
-        self.store_i32(&mut x, a);
-        self.store_i32(&mut y, b);
-        for (dst, src) in x.iter_mut().zip(y.iter()) {
-            *dst = dst.saturating_add(*src);
-        }
-        self.load_i32(&x)
+        let zero = self.splat_i32(0);
+        let sum = self.add_i32(a, b);
+        let a_negative = self.lt_i32(a, zero);
+        let b_negative = self.lt_i32(b, zero);
+        let sum_negative = self.lt_i32(sum, zero);
+        let overflow = a_negative.xor(b_negative).not().and(a_negative.xor(sum_negative));
+        let limit = self.select_i32(a_negative, self.splat_i32(i32::MIN), self.splat_i32(i32::MAX));
+        self.select_i32(overflow, limit, sum)
     }
 
     #[inline(always)]
     fn saturating_sub_i32(self, a: Self::i32, b: Self::i32) -> Self::i32 {
-        let mut x = [0i32; 16];
-        let mut y = [0i32; 16];
-        self.store_i32(&mut x, a);
-        self.store_i32(&mut y, b);
-        for (dst, src) in x.iter_mut().zip(y.iter()) {
-            *dst = dst.saturating_sub(*src);
-        }
-        self.load_i32(&x)
+        let zero = self.splat_i32(0);
+        let difference = self.sub_i32(a, b);
+        let a_negative = self.lt_i32(a, zero);
+        let b_negative = self.lt_i32(b, zero);
+        let difference_negative = self.lt_i32(difference, zero);
+        let overflow = a_negative.xor(b_negative).and(a_negative.xor(difference_negative));
+        let limit = self.select_i32(a_negative, self.splat_i32(i32::MIN), self.splat_i32(i32::MAX));
+        self.select_i32(overflow, limit, difference)
     }
 
     #[inline(always)]
@@ -1709,26 +1712,16 @@ impl<E: Avx512IntegerExt> IntegerSimd for Avx512F<E> {
 
     #[inline(always)]
     fn saturating_add_u64(self, a: Self::u64, b: Self::u64) -> Self::u64 {
-        let mut x = [0u64; 8];
-        let mut y = [0u64; 8];
-        self.store_u64(&mut x, a);
-        self.store_u64(&mut y, b);
-        for (dst, src) in x.iter_mut().zip(y.iter()) {
-            *dst = dst.saturating_add(*src);
-        }
-        self.load_u64(&x)
+        let sum = self.add_u64(a, b);
+        let overflow = self.lt_u64(sum, a);
+        self.select_u64(overflow, self.splat_u64(u64::MAX), sum)
     }
 
     #[inline(always)]
     fn saturating_sub_u64(self, a: Self::u64, b: Self::u64) -> Self::u64 {
-        let mut x = [0u64; 8];
-        let mut y = [0u64; 8];
-        self.store_u64(&mut x, a);
-        self.store_u64(&mut y, b);
-        for (dst, src) in x.iter_mut().zip(y.iter()) {
-            *dst = dst.saturating_sub(*src);
-        }
-        self.load_u64(&x)
+        let difference = self.sub_u64(a, b);
+        let underflow = self.lt_u64(a, b);
+        self.select_u64(underflow, self.splat_u64(0), difference)
     }
 
     #[inline(always)]
@@ -1789,26 +1782,26 @@ impl<E: Avx512IntegerExt> IntegerSimd for Avx512F<E> {
 
     #[inline(always)]
     fn saturating_add_i64(self, a: Self::i64, b: Self::i64) -> Self::i64 {
-        let mut x = [0i64; 8];
-        let mut y = [0i64; 8];
-        self.store_i64(&mut x, a);
-        self.store_i64(&mut y, b);
-        for (dst, src) in x.iter_mut().zip(y.iter()) {
-            *dst = dst.saturating_add(*src);
-        }
-        self.load_i64(&x)
+        let zero = self.splat_i64(0);
+        let sum = self.add_i64(a, b);
+        let a_negative = self.lt_i64(a, zero);
+        let b_negative = self.lt_i64(b, zero);
+        let sum_negative = self.lt_i64(sum, zero);
+        let overflow = a_negative.xor(b_negative).not().and(a_negative.xor(sum_negative));
+        let limit = self.select_i64(a_negative, self.splat_i64(i64::MIN), self.splat_i64(i64::MAX));
+        self.select_i64(overflow, limit, sum)
     }
 
     #[inline(always)]
     fn saturating_sub_i64(self, a: Self::i64, b: Self::i64) -> Self::i64 {
-        let mut x = [0i64; 8];
-        let mut y = [0i64; 8];
-        self.store_i64(&mut x, a);
-        self.store_i64(&mut y, b);
-        for (dst, src) in x.iter_mut().zip(y.iter()) {
-            *dst = dst.saturating_sub(*src);
-        }
-        self.load_i64(&x)
+        let zero = self.splat_i64(0);
+        let difference = self.sub_i64(a, b);
+        let a_negative = self.lt_i64(a, zero);
+        let b_negative = self.lt_i64(b, zero);
+        let difference_negative = self.lt_i64(difference, zero);
+        let overflow = a_negative.xor(b_negative).and(a_negative.xor(difference_negative));
+        let limit = self.select_i64(a_negative, self.splat_i64(i64::MIN), self.splat_i64(i64::MAX));
+        self.select_i64(overflow, limit, difference)
     }
 
     #[inline(always)]
@@ -2061,42 +2054,41 @@ impl<E: Avx512IntegerExt> IntegerSimd for Avx512F<E> {
 
     #[inline(always)]
     fn shl_u8(self, a: Self::u8, n: u32) -> Self::u8 {
-        let mut data = [0u8; 64];
-        self.store_u8(&mut data, a);
-        for value in data.iter_mut() {
-            *value = if n >= 8 { 0 } else { value.wrapping_shl(n) };
+        unsafe {
+            if n >= 8 {
+                return _mm512_setzero_si512();
+            }
+            let mask = _mm512_set1_epi16((0x00FFu16 | (0xFF00u16 << n)) as i16);
+            _mm512_and_si512(_mm512_sll_epi16(a, _mm_cvtsi32_si128(n as i32)), mask)
         }
-        self.load_u8(&data)
     }
 
     #[inline(always)]
     fn shr_u8(self, a: Self::u8, n: u32) -> Self::u8 {
-        let mut data = [0u8; 64];
-        self.store_u8(&mut data, a);
-        for value in data.iter_mut() {
-            *value = if n >= 8 { 0 } else { *value >> n };
+        unsafe {
+            if n >= 8 {
+                return _mm512_setzero_si512();
+            }
+            let mask = _mm512_set1_epi16((0xFF00u16 | (0xFFu16 >> n)) as i16);
+            _mm512_and_si512(_mm512_srl_epi16(a, _mm_cvtsi32_si128(n as i32)), mask)
         }
-        self.load_u8(&data)
     }
 
     #[inline(always)]
     fn shl_i8(self, a: Self::i8, n: u32) -> Self::i8 {
-        let mut data = [0i8; 64];
-        self.store_i8(&mut data, a);
-        for value in data.iter_mut() {
-            *value = if n >= 8 { 0 } else { value.wrapping_shl(n) };
-        }
-        self.load_i8(&data)
+        self.shl_u8(a, n)
     }
 
     #[inline(always)]
     fn shr_i8(self, a: Self::i8, n: u32) -> Self::i8 {
-        let mut data = [0i8; 64];
-        self.store_i8(&mut data, a);
-        for value in data.iter_mut() {
-            *value = if n >= 8 { if *value < 0 { -1 } else { 0 } } else { *value >> n };
+        unsafe {
+            let sign = _mm512_movepi8_mask(a);
+            if n >= 8 {
+                return _mm512_maskz_set1_epi8(sign, -1);
+            }
+            let fill = _mm512_maskz_set1_epi8(sign, (0xFFu16 << (8 - n)) as u8 as i8);
+            _mm512_or_si512(self.shr_u8(a, n), fill)
         }
-        self.load_i8(&data)
     }
     #[inline(always)]
     fn shl_u16(self, a: Self::u16, n: u32) -> Self::u16 {
@@ -2313,49 +2305,52 @@ impl<E: Avx512IntegerExt> IntegerSimd for Avx512F<E> {
 
     #[inline(always)]
     fn reduce_sum_u8(self, a: Self::u8) -> u8 {
-        let mut data = [0u8; 64];
-        self.store_u8(&mut data, a);
-        data.into_iter().fold(0, |acc, x| acc.wrapping_add(x))
+        unsafe {
+            let s = _mm512_sad_epu8(a, _mm512_setzero_si512());
+            _mm512_reduce_add_epi64(s) as u8
+        }
     }
 
     #[inline(always)]
     fn reduce_max_u8(self, a: Self::u8) -> u8 {
-        let mut data = [0u8; 64];
-        self.store_u8(&mut data, a);
-        data.into_iter().reduce(|a, b| a.max(b)).unwrap()
+        unsafe {
+            let x0 = _mm512_cvtepu8_epi32(_mm512_castsi512_si128(a));
+            let x1 = _mm512_cvtepu8_epi32(_mm512_extracti32x4_epi32::<1>(a));
+            let x2 = _mm512_cvtepu8_epi32(_mm512_extracti32x4_epi32::<2>(a));
+            let x3 = _mm512_cvtepu8_epi32(_mm512_extracti32x4_epi32::<3>(a));
+            _mm512_reduce_max_epu32(_mm512_max_epu32(_mm512_max_epu32(x0, x1), _mm512_max_epu32(x2, x3))) as u8
+        }
     }
 
     #[inline(always)]
     fn reduce_min_u8(self, a: Self::u8) -> u8 {
-        let mut data = [0u8; 64];
-        self.store_u8(&mut data, a);
-        data.into_iter().reduce(|a, b| a.min(b)).unwrap()
+        unsafe {
+            let x0 = _mm512_cvtepu8_epi32(_mm512_castsi512_si128(a));
+            let x1 = _mm512_cvtepu8_epi32(_mm512_extracti32x4_epi32::<1>(a));
+            let x2 = _mm512_cvtepu8_epi32(_mm512_extracti32x4_epi32::<2>(a));
+            let x3 = _mm512_cvtepu8_epi32(_mm512_extracti32x4_epi32::<3>(a));
+            _mm512_reduce_min_epu32(_mm512_min_epu32(_mm512_min_epu32(x0, x1), _mm512_min_epu32(x2, x3))) as u8
+        }
     }
 
     #[inline(always)]
     fn shlv_u8(self, a: Self::u8, b: Self::u8) -> Self::u8 {
-        let mut data = [0u8; 64];
-        let mut shifts = [0u8; 64];
-        self.store_u8(&mut data, a);
-        self.store_u8(&mut shifts, b);
-        for i in 0..64 {
-            let shift = shifts[i] as u64;
-            data[i] = if shift >= 8 { 0 } else { data[i].wrapping_shl(shift as u32) };
+        unsafe {
+            let mask = _mm512_set1_epi16(0x00FF);
+            let lo = _mm512_and_si512(_mm512_sllv_epi16(_mm512_and_si512(a, mask), _mm512_and_si512(b, mask)), mask);
+            let hi = _mm512_slli_epi16::<8>(_mm512_sllv_epi16(_mm512_srli_epi16::<8>(a), _mm512_srli_epi16::<8>(b)));
+            _mm512_or_si512(lo, hi)
         }
-        self.load_u8(&data)
     }
 
     #[inline(always)]
     fn shrv_u8(self, a: Self::u8, b: Self::u8) -> Self::u8 {
-        let mut data = [0u8; 64];
-        let mut shifts = [0u8; 64];
-        self.store_u8(&mut data, a);
-        self.store_u8(&mut shifts, b);
-        for i in 0..64 {
-            let shift = shifts[i] as u64;
-            data[i] = if shift >= 8 { 0 } else { data[i] >> shift as u32 };
+        unsafe {
+            let mask = _mm512_set1_epi16(0x00FF);
+            let lo = _mm512_srlv_epi16(_mm512_and_si512(a, mask), _mm512_and_si512(b, mask));
+            let hi = _mm512_slli_epi16::<8>(_mm512_srlv_epi16(_mm512_srli_epi16::<8>(a), _mm512_srli_epi16::<8>(b)));
+            _mm512_or_si512(lo, hi)
         }
-        self.load_u8(&data)
     }
 
     #[inline(always)]
@@ -2415,49 +2410,44 @@ impl<E: Avx512IntegerExt> IntegerSimd for Avx512F<E> {
 
     #[inline(always)]
     fn reduce_sum_i8(self, a: Self::i8) -> i8 {
-        let mut data = [0i8; 64];
-        self.store_i8(&mut data, a);
-        data.into_iter().fold(0, |acc, x| acc.wrapping_add(x))
+        self.reduce_sum_u8(a) as i8
     }
 
     #[inline(always)]
     fn reduce_max_i8(self, a: Self::i8) -> i8 {
-        let mut data = [0i8; 64];
-        self.store_i8(&mut data, a);
-        data.into_iter().reduce(|a, b| a.max(b)).unwrap()
+        unsafe {
+            let x0 = _mm512_cvtepi8_epi32(_mm512_castsi512_si128(a));
+            let x1 = _mm512_cvtepi8_epi32(_mm512_extracti32x4_epi32::<1>(a));
+            let x2 = _mm512_cvtepi8_epi32(_mm512_extracti32x4_epi32::<2>(a));
+            let x3 = _mm512_cvtepi8_epi32(_mm512_extracti32x4_epi32::<3>(a));
+            _mm512_reduce_max_epi32(_mm512_max_epi32(_mm512_max_epi32(x0, x1), _mm512_max_epi32(x2, x3))) as i8
+        }
     }
 
     #[inline(always)]
     fn reduce_min_i8(self, a: Self::i8) -> i8 {
-        let mut data = [0i8; 64];
-        self.store_i8(&mut data, a);
-        data.into_iter().reduce(|a, b| a.min(b)).unwrap()
+        unsafe {
+            let x0 = _mm512_cvtepi8_epi32(_mm512_castsi512_si128(a));
+            let x1 = _mm512_cvtepi8_epi32(_mm512_extracti32x4_epi32::<1>(a));
+            let x2 = _mm512_cvtepi8_epi32(_mm512_extracti32x4_epi32::<2>(a));
+            let x3 = _mm512_cvtepi8_epi32(_mm512_extracti32x4_epi32::<3>(a));
+            _mm512_reduce_min_epi32(_mm512_min_epi32(_mm512_min_epi32(x0, x1), _mm512_min_epi32(x2, x3))) as i8
+        }
     }
 
     #[inline(always)]
     fn shlv_i8(self, a: Self::i8, b: Self::i8) -> Self::i8 {
-        let mut data = [0i8; 64];
-        let mut shifts = [0i8; 64];
-        self.store_i8(&mut data, a);
-        self.store_i8(&mut shifts, b);
-        for i in 0..64 {
-            let shift = shifts[i] as u64;
-            data[i] = if shift >= 8 { 0 } else { data[i].wrapping_shl(shift as u32) };
-        }
-        self.load_i8(&data)
+        self.shlv_u8(a, b)
     }
 
     #[inline(always)]
     fn shrv_i8(self, a: Self::i8, b: Self::i8) -> Self::i8 {
-        let mut data = [0i8; 64];
-        let mut shifts = [0i8; 64];
-        self.store_i8(&mut data, a);
-        self.store_i8(&mut shifts, b);
-        for i in 0..64 {
-            let shift = shifts[i] as u64;
-            data[i] = if shift >= 8 { if data[i] < 0 { -1 } else { 0 } } else { data[i] >> shift as u32 };
+        unsafe {
+            let sign = _mm512_movepi8_mask(a);
+            let shift = _mm512_sub_epi8(_mm512_set1_epi8(8), _mm512_min_epu8(b, _mm512_set1_epi8(8)));
+            let fill = self.shlv_u8(_mm512_maskz_set1_epi8(sign, -1), shift);
+            _mm512_or_si512(self.shrv_u8(a, b), fill)
         }
-        self.load_i8(&data)
     }
 
     #[inline(always)]
@@ -2517,23 +2507,28 @@ impl<E: Avx512IntegerExt> IntegerSimd for Avx512F<E> {
 
     #[inline(always)]
     fn reduce_sum_u16(self, a: Self::u16) -> u16 {
-        let mut data = [0u16; 32];
-        self.store_u16(&mut data, a);
-        data.into_iter().fold(0, |acc, x| acc.wrapping_add(x))
+        unsafe {
+            let s = _mm512_madd_epi16(a, _mm512_set1_epi16(1));
+            _mm512_reduce_add_epi32(s) as u16
+        }
     }
 
     #[inline(always)]
     fn reduce_max_u16(self, a: Self::u16) -> u16 {
-        let mut data = [0u16; 32];
-        self.store_u16(&mut data, a);
-        data.into_iter().reduce(|a, b| a.max(b)).unwrap()
+        unsafe {
+            let lo = _mm512_cvtepu16_epi32(_mm512_castsi512_si256(a));
+            let hi = _mm512_cvtepu16_epi32(_mm512_extracti64x4_epi64::<1>(a));
+            (_mm512_reduce_max_epu32(lo)).max(_mm512_reduce_max_epu32(hi)) as u16
+        }
     }
 
     #[inline(always)]
     fn reduce_min_u16(self, a: Self::u16) -> u16 {
-        let mut data = [0u16; 32];
-        self.store_u16(&mut data, a);
-        data.into_iter().reduce(|a, b| a.min(b)).unwrap()
+        unsafe {
+            let lo = _mm512_cvtepu16_epi32(_mm512_castsi512_si256(a));
+            let hi = _mm512_cvtepu16_epi32(_mm512_extracti64x4_epi64::<1>(a));
+            (_mm512_reduce_min_epu32(lo)).min(_mm512_reduce_min_epu32(hi)) as u16
+        }
     }
 
     #[inline(always)]
@@ -2581,23 +2576,25 @@ impl<E: Avx512IntegerExt> IntegerSimd for Avx512F<E> {
 
     #[inline(always)]
     fn reduce_sum_i16(self, a: Self::i16) -> i16 {
-        let mut data = [0i16; 32];
-        self.store_i16(&mut data, a);
-        data.into_iter().fold(0, |acc, x| acc.wrapping_add(x))
+        self.reduce_sum_u16(a) as i16
     }
 
     #[inline(always)]
     fn reduce_max_i16(self, a: Self::i16) -> i16 {
-        let mut data = [0i16; 32];
-        self.store_i16(&mut data, a);
-        data.into_iter().reduce(|a, b| a.max(b)).unwrap()
+        unsafe {
+            let lo = _mm512_cvtepi16_epi32(_mm512_castsi512_si256(a));
+            let hi = _mm512_cvtepi16_epi32(_mm512_extracti64x4_epi64::<1>(a));
+            (_mm512_reduce_max_epi32(lo)).max(_mm512_reduce_max_epi32(hi)) as i16
+        }
     }
 
     #[inline(always)]
     fn reduce_min_i16(self, a: Self::i16) -> i16 {
-        let mut data = [0i16; 32];
-        self.store_i16(&mut data, a);
-        data.into_iter().reduce(|a, b| a.min(b)).unwrap()
+        unsafe {
+            let lo = _mm512_cvtepi16_epi32(_mm512_castsi512_si256(a));
+            let hi = _mm512_cvtepi16_epi32(_mm512_extracti64x4_epi64::<1>(a));
+            (_mm512_reduce_min_epi32(lo)).min(_mm512_reduce_min_epi32(hi)) as i16
+        }
     }
 
     #[inline(always)]

@@ -795,11 +795,7 @@ impl IntegerSimd for Neon {
 
     #[inline(always)]
     fn abs_i8(self, a: Self::i8) -> Self::i8 {
-        unsafe {
-            let sign = vcgtq_s8(vdupq_n_s8(0), a);
-            let value = veorq_u8(vreinterpretq_u8_s8(a), sign);
-            vreinterpretq_s8_u8(vsubq_u8(value, sign))
-        }
+        unsafe { vabsq_s8(a) }
     }
 
     #[inline(always)]
@@ -819,11 +815,7 @@ impl IntegerSimd for Neon {
 
     #[inline(always)]
     fn abs_i16(self, a: Self::i16) -> Self::i16 {
-        unsafe {
-            let sign = vcgtq_s16(vdupq_n_s16(0), a);
-            let value = veorq_u16(vreinterpretq_u16_s16(a), sign);
-            vreinterpretq_s16_u16(vsubq_u16(value, sign))
-        }
+        unsafe { vabsq_s16(a) }
     }
 
     #[inline(always)]
@@ -843,11 +835,7 @@ impl IntegerSimd for Neon {
 
     #[inline(always)]
     fn abs_i32(self, a: Self::i32) -> Self::i32 {
-        unsafe {
-            let sign = vcgtq_s32(vdupq_n_s32(0), a);
-            let value = veorq_u32(vreinterpretq_u32_s32(a), sign);
-            vreinterpretq_s32_u32(vsubq_u32(value, sign))
-        }
+        unsafe { vabsq_s32(a) }
     }
 
     #[inline(always)]
@@ -867,12 +855,7 @@ impl IntegerSimd for Neon {
 
     #[inline(always)]
     fn abs_i64(self, a: Self::i64) -> Self::i64 {
-        let mut data = [0i64; 2];
-        self.store_i64(&mut data, a);
-        for value in data.iter_mut() {
-            *value = value.wrapping_abs();
-        }
-        self.load_i64(&data)
+        unsafe { vabsq_s64(a) }
     }
 
     #[inline(always)]
@@ -952,12 +935,28 @@ impl IntegerSimd for Neon {
 
     #[inline(always)]
     fn leading_zeros_u64(self, a: Self::u64) -> Self::u64 {
-        let mut data = [0u64; 2];
-        self.store_u64(&mut data, a);
-        for value in data.iter_mut() {
-            *value = value.leading_zeros() as u64;
-        }
-        self.load_u64(&data)
+        let zero = self.splat_u64(0);
+        let mut x = a;
+        let mut count = zero;
+
+        let mask = self.le_u64(x, self.splat_u64(0x0000_0000_ffff_ffff));
+        count = self.add_u64(count, self.select_u64(mask, self.splat_u64(32), zero));
+        x = self.select_u64(mask, self.shl_u64(x, 32), x);
+        let mask = self.le_u64(x, self.splat_u64(0x0000_ffff_ffff_ffff));
+        count = self.add_u64(count, self.select_u64(mask, self.splat_u64(16), zero));
+        x = self.select_u64(mask, self.shl_u64(x, 16), x);
+        let mask = self.le_u64(x, self.splat_u64(0x00ff_ffff_ffff_ffff));
+        count = self.add_u64(count, self.select_u64(mask, self.splat_u64(8), zero));
+        x = self.select_u64(mask, self.shl_u64(x, 8), x);
+        let mask = self.le_u64(x, self.splat_u64(0x0fff_ffff_ffff_ffff));
+        count = self.add_u64(count, self.select_u64(mask, self.splat_u64(4), zero));
+        x = self.select_u64(mask, self.shl_u64(x, 4), x);
+        let mask = self.le_u64(x, self.splat_u64(0x3fff_ffff_ffff_ffff));
+        count = self.add_u64(count, self.select_u64(mask, self.splat_u64(2), zero));
+        x = self.select_u64(mask, self.shl_u64(x, 2), x);
+        let mask = self.le_u64(x, self.splat_u64(0x7fff_ffff_ffff_ffff));
+        count = self.add_u64(count, self.select_u64(mask, self.splat_u64(1), zero));
+        self.select_u64(self.eq_u64(a, zero), self.splat_u64(64), count)
     }
 
     #[inline(always)]
@@ -1404,38 +1403,25 @@ impl IntegerSimd for Neon {
 
     #[inline(always)]
     fn mul_u64(self, a: Self::u64, b: Self::u64) -> Self::u64 {
-        let mut x = [0u64; 2];
-        let mut y = [0u64; 2];
-        self.store_u64(&mut x, a);
-        self.store_u64(&mut y, b);
-        for (dst, src) in x.iter_mut().zip(y.iter()) {
-            *dst = dst.wrapping_mul(*src);
+        unsafe {
+            let a32 = vreinterpretq_u32_u64(a);
+            let b32 = vreinterpretq_u32_u64(b);
+            let products = vmulq_u32(a32, b32);
+            let low = vuzp1q_u32(products, products);
+            let cross = vmulq_u32(a32, vrev64q_u32(b32));
+            let cross_sum = vpaddq_u32(cross, cross);
+            vreinterpretq_u64_u32(vzip1q_u32(low, cross_sum))
         }
-        self.load_u64(&x)
     }
 
     #[inline(always)]
     fn min_u64(self, a: Self::u64, b: Self::u64) -> Self::u64 {
-        let mut x = [0u64; 2];
-        let mut y = [0u64; 2];
-        self.store_u64(&mut x, a);
-        self.store_u64(&mut y, b);
-        for (dst, src) in x.iter_mut().zip(y.iter()) {
-            *dst = (*dst).min(*src);
-        }
-        self.load_u64(&x)
+        self.select_u64(self.lt_u64(a, b), a, b)
     }
 
     #[inline(always)]
     fn max_u64(self, a: Self::u64, b: Self::u64) -> Self::u64 {
-        let mut x = [0u64; 2];
-        let mut y = [0u64; 2];
-        self.store_u64(&mut x, a);
-        self.store_u64(&mut y, b);
-        for (dst, src) in x.iter_mut().zip(y.iter()) {
-            *dst = (*dst).max(*src);
-        }
-        self.load_u64(&x)
+        self.select_u64(self.lt_u64(a, b), b, a)
     }
 
     #[inline(always)]
@@ -1491,38 +1477,17 @@ impl IntegerSimd for Neon {
 
     #[inline(always)]
     fn mul_i64(self, a: Self::i64, b: Self::i64) -> Self::i64 {
-        let mut x = [0i64; 2];
-        let mut y = [0i64; 2];
-        self.store_i64(&mut x, a);
-        self.store_i64(&mut y, b);
-        for (dst, src) in x.iter_mut().zip(y.iter()) {
-            *dst = dst.wrapping_mul(*src);
-        }
-        self.load_i64(&x)
+        unsafe { vreinterpretq_s64_u64(self.mul_u64(vreinterpretq_u64_s64(a), vreinterpretq_u64_s64(b))) }
     }
 
     #[inline(always)]
     fn min_i64(self, a: Self::i64, b: Self::i64) -> Self::i64 {
-        let mut x = [0i64; 2];
-        let mut y = [0i64; 2];
-        self.store_i64(&mut x, a);
-        self.store_i64(&mut y, b);
-        for (dst, src) in x.iter_mut().zip(y.iter()) {
-            *dst = (*dst).min(*src);
-        }
-        self.load_i64(&x)
+        self.select_i64(self.lt_i64(a, b), a, b)
     }
 
     #[inline(always)]
     fn max_i64(self, a: Self::i64, b: Self::i64) -> Self::i64 {
-        let mut x = [0i64; 2];
-        let mut y = [0i64; 2];
-        self.store_i64(&mut x, a);
-        self.store_i64(&mut y, b);
-        for (dst, src) in x.iter_mut().zip(y.iter()) {
-            *dst = (*dst).max(*src);
-        }
-        self.load_i64(&x)
+        self.select_i64(self.lt_i64(a, b), b, a)
     }
 
     #[inline(always)]

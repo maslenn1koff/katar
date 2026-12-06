@@ -927,12 +927,16 @@ impl IntegerSimd for Wasm {
 
     #[inline(always)]
     fn count_ones_u64(self, a: Self::u64) -> Self::u64 {
-        let mut data = [0u64; 2];
-        self.store_u64(&mut data, a);
-        for value in data.iter_mut() {
-            *value = value.count_ones() as u64;
-        }
-        self.load_u64(&data)
+        let mut x = self.sub_u64(a, self.bitand_u64(self.shr_u64(a, 1), self.splat_u64(0x5555_5555_5555_5555)));
+        x = self.add_u64(
+            self.bitand_u64(x, self.splat_u64(0x3333_3333_3333_3333)),
+            self.bitand_u64(self.shr_u64(x, 2), self.splat_u64(0x3333_3333_3333_3333)),
+        );
+        x = self.bitand_u64(self.add_u64(x, self.shr_u64(x, 4)), self.splat_u64(0x0f0f_0f0f_0f0f_0f0f));
+        x = self.add_u64(x, self.shr_u64(x, 8));
+        x = self.add_u64(x, self.shr_u64(x, 16));
+        x = self.add_u64(x, self.shr_u64(x, 32));
+        self.bitand_u64(x, self.splat_u64(0x7f))
     }
 
     #[inline(always)]
@@ -942,12 +946,19 @@ impl IntegerSimd for Wasm {
 
     #[inline(always)]
     fn leading_zeros_u8(self, a: Self::u8) -> Self::u8 {
-        let mut data = [0u8; 16];
-        self.store_u8(&mut data, a);
-        for value in data.iter_mut() {
-            *value = value.leading_zeros() as u8;
-        }
-        self.load_u8(&data)
+        let zero = self.splat_u8(0);
+        let mut x = a;
+        let mut count = zero;
+
+        let mask = self.le_u8(x, self.splat_u8(0x0F));
+        count = self.add_u8(count, self.select_u8(mask, self.splat_u8(4), zero));
+        x = self.select_u8(mask, self.shl_u8(x, 4), x);
+        let mask = self.le_u8(x, self.splat_u8(0x3F));
+        count = self.add_u8(count, self.select_u8(mask, self.splat_u8(2), zero));
+        x = self.select_u8(mask, self.shl_u8(x, 2), x);
+        let mask = self.le_u8(x, self.splat_u8(0x7F));
+        count = self.add_u8(count, self.select_u8(mask, self.splat_u8(1), zero));
+        self.select_u8(self.eq_u8(a, zero), self.splat_u8(8), count)
     }
 
     #[inline(always)]
@@ -957,12 +968,22 @@ impl IntegerSimd for Wasm {
 
     #[inline(always)]
     fn leading_zeros_u16(self, a: Self::u16) -> Self::u16 {
-        let mut data = [0u16; 8];
-        self.store_u16(&mut data, a);
-        for value in data.iter_mut() {
-            *value = value.leading_zeros() as u16;
-        }
-        self.load_u16(&data)
+        let zero = self.splat_u16(0);
+        let mut x = a;
+        let mut count = zero;
+
+        let mask = self.le_u16(x, self.splat_u16(0x00FF));
+        count = self.add_u16(count, self.select_u16(mask, self.splat_u16(8), zero));
+        x = self.select_u16(mask, self.shl_u16(x, 8), x);
+        let mask = self.le_u16(x, self.splat_u16(0x0FFF));
+        count = self.add_u16(count, self.select_u16(mask, self.splat_u16(4), zero));
+        x = self.select_u16(mask, self.shl_u16(x, 4), x);
+        let mask = self.le_u16(x, self.splat_u16(0x3FFF));
+        count = self.add_u16(count, self.select_u16(mask, self.splat_u16(2), zero));
+        x = self.select_u16(mask, self.shl_u16(x, 2), x);
+        let mask = self.le_u16(x, self.splat_u16(0x7FFF));
+        count = self.add_u16(count, self.select_u16(mask, self.splat_u16(1), zero));
+        self.select_u16(self.eq_u16(a, zero), self.splat_u16(16), count)
     }
 
     #[inline(always)]
@@ -972,12 +993,25 @@ impl IntegerSimd for Wasm {
 
     #[inline(always)]
     fn leading_zeros_u32(self, a: Self::u32) -> Self::u32 {
-        let mut data = [0u32; 4];
-        self.store_u32(&mut data, a);
-        for value in data.iter_mut() {
-            *value = value.leading_zeros();
-        }
-        self.load_u32(&data)
+        let zero = self.splat_u32(0);
+        let mut x = a;
+        let mut count = zero;
+
+        let mask = self.le_u32(x, self.splat_u32(0x0000_ffff));
+        count = self.add_u32(count, self.select_u32(mask, self.splat_u32(16), zero));
+        x = self.select_u32(mask, self.shl_u32(x, 16), x);
+        let mask = self.le_u32(x, self.splat_u32(0x00ff_ffff));
+        count = self.add_u32(count, self.select_u32(mask, self.splat_u32(8), zero));
+        x = self.select_u32(mask, self.shl_u32(x, 8), x);
+        let mask = self.le_u32(x, self.splat_u32(0x0fff_ffff));
+        count = self.add_u32(count, self.select_u32(mask, self.splat_u32(4), zero));
+        x = self.select_u32(mask, self.shl_u32(x, 4), x);
+        let mask = self.le_u32(x, self.splat_u32(0x3fff_ffff));
+        count = self.add_u32(count, self.select_u32(mask, self.splat_u32(2), zero));
+        x = self.select_u32(mask, self.shl_u32(x, 2), x);
+        let mask = self.le_u32(x, self.splat_u32(0x7fff_ffff));
+        count = self.add_u32(count, self.select_u32(mask, self.splat_u32(1), zero));
+        self.select_u32(self.eq_u32(a, zero), self.splat_u32(32), count)
     }
 
     #[inline(always)]
@@ -987,12 +1021,28 @@ impl IntegerSimd for Wasm {
 
     #[inline(always)]
     fn leading_zeros_u64(self, a: Self::u64) -> Self::u64 {
-        let mut data = [0u64; 2];
-        self.store_u64(&mut data, a);
-        for value in data.iter_mut() {
-            *value = value.leading_zeros() as u64;
-        }
-        self.load_u64(&data)
+        let zero = self.splat_u64(0);
+        let mut x = a;
+        let mut count = zero;
+
+        let mask = self.le_u64(x, self.splat_u64(0x0000_0000_ffff_ffff));
+        count = self.add_u64(count, self.select_u64(mask, self.splat_u64(32), zero));
+        x = self.select_u64(mask, self.shl_u64(x, 32), x);
+        let mask = self.le_u64(x, self.splat_u64(0x0000_ffff_ffff_ffff));
+        count = self.add_u64(count, self.select_u64(mask, self.splat_u64(16), zero));
+        x = self.select_u64(mask, self.shl_u64(x, 16), x);
+        let mask = self.le_u64(x, self.splat_u64(0x00ff_ffff_ffff_ffff));
+        count = self.add_u64(count, self.select_u64(mask, self.splat_u64(8), zero));
+        x = self.select_u64(mask, self.shl_u64(x, 8), x);
+        let mask = self.le_u64(x, self.splat_u64(0x0fff_ffff_ffff_ffff));
+        count = self.add_u64(count, self.select_u64(mask, self.splat_u64(4), zero));
+        x = self.select_u64(mask, self.shl_u64(x, 4), x);
+        let mask = self.le_u64(x, self.splat_u64(0x3fff_ffff_ffff_ffff));
+        count = self.add_u64(count, self.select_u64(mask, self.splat_u64(2), zero));
+        x = self.select_u64(mask, self.shl_u64(x, 2), x);
+        let mask = self.le_u64(x, self.splat_u64(0x7fff_ffff_ffff_ffff));
+        count = self.add_u64(count, self.select_u64(mask, self.splat_u64(1), zero));
+        self.select_u64(self.eq_u64(a, zero), self.splat_u64(64), count)
     }
 
     #[inline(always)]
@@ -1002,12 +1052,8 @@ impl IntegerSimd for Wasm {
 
     #[inline(always)]
     fn trailing_zeros_u8(self, a: Self::u8) -> Self::u8 {
-        let mut data = [0u8; 16];
-        self.store_u8(&mut data, a);
-        for value in data.iter_mut() {
-            *value = value.trailing_zeros() as u8;
-        }
-        self.load_u8(&data)
+        let low = self.bitand_u8(a, self.sub_u8(self.splat_u8(0), a));
+        self.count_ones_u8(self.sub_u8(low, self.splat_u8(1)))
     }
 
     #[inline(always)]
@@ -1017,12 +1063,8 @@ impl IntegerSimd for Wasm {
 
     #[inline(always)]
     fn trailing_zeros_u16(self, a: Self::u16) -> Self::u16 {
-        let mut data = [0u16; 8];
-        self.store_u16(&mut data, a);
-        for value in data.iter_mut() {
-            *value = value.trailing_zeros() as u16;
-        }
-        self.load_u16(&data)
+        let low = self.bitand_u16(a, self.sub_u16(self.splat_u16(0), a));
+        self.count_ones_u16(self.sub_u16(low, self.splat_u16(1)))
     }
 
     #[inline(always)]
@@ -1032,12 +1074,10 @@ impl IntegerSimd for Wasm {
 
     #[inline(always)]
     fn trailing_zeros_u32(self, a: Self::u32) -> Self::u32 {
-        let mut data = [0u32; 4];
-        self.store_u32(&mut data, a);
-        for value in data.iter_mut() {
-            *value = value.trailing_zeros();
-        }
-        self.load_u32(&data)
+        let zero = self.splat_u32(0);
+        let low_bit = self.bitand_u32(a, self.sub_u32(zero, a));
+        let count = self.sub_u32(self.splat_u32(31), self.leading_zeros_u32(low_bit));
+        self.select_u32(self.eq_u32(a, zero), self.splat_u32(32), count)
     }
 
     #[inline(always)]
@@ -1047,12 +1087,10 @@ impl IntegerSimd for Wasm {
 
     #[inline(always)]
     fn trailing_zeros_u64(self, a: Self::u64) -> Self::u64 {
-        let mut data = [0u64; 2];
-        self.store_u64(&mut data, a);
-        for value in data.iter_mut() {
-            *value = value.trailing_zeros() as u64;
-        }
-        self.load_u64(&data)
+        let zero = self.splat_u64(0);
+        let low_bit = self.bitand_u64(a, self.sub_u64(zero, a));
+        let count = self.sub_u64(self.splat_u64(63), self.leading_zeros_u64(low_bit));
+        self.select_u64(self.eq_u64(a, zero), self.splat_u64(64), count)
     }
 
     #[inline(always)]
@@ -1441,26 +1479,16 @@ impl IntegerSimd for Wasm {
 
     #[inline(always)]
     fn saturating_add_u32(self, a: Self::u32, b: Self::u32) -> Self::u32 {
-        let mut x = [0u32; 4];
-        let mut y = [0u32; 4];
-        self.store_u32(&mut x, a);
-        self.store_u32(&mut y, b);
-        for (dst, src) in x.iter_mut().zip(y.iter()) {
-            *dst = dst.saturating_add(*src);
-        }
-        self.load_u32(&x)
+        let sum = self.add_u32(a, b);
+        let overflow = self.lt_u32(sum, a);
+        self.select_u32(overflow, self.splat_u32(u32::MAX), sum)
     }
 
     #[inline(always)]
     fn saturating_sub_u32(self, a: Self::u32, b: Self::u32) -> Self::u32 {
-        let mut x = [0u32; 4];
-        let mut y = [0u32; 4];
-        self.store_u32(&mut x, a);
-        self.store_u32(&mut y, b);
-        for (dst, src) in x.iter_mut().zip(y.iter()) {
-            *dst = dst.saturating_sub(*src);
-        }
-        self.load_u32(&x)
+        let difference = self.sub_u32(a, b);
+        let underflow = self.lt_u32(a, b);
+        self.select_u32(underflow, self.splat_u32(0), difference)
     }
 
     #[inline(always)]
@@ -1519,26 +1547,26 @@ impl IntegerSimd for Wasm {
 
     #[inline(always)]
     fn saturating_add_i32(self, a: Self::i32, b: Self::i32) -> Self::i32 {
-        let mut x = [0i32; 4];
-        let mut y = [0i32; 4];
-        self.store_i32(&mut x, a);
-        self.store_i32(&mut y, b);
-        for (dst, src) in x.iter_mut().zip(y.iter()) {
-            *dst = dst.saturating_add(*src);
-        }
-        self.load_i32(&x)
+        let zero = self.splat_i32(0);
+        let sum = self.add_i32(a, b);
+        let a_negative = self.lt_i32(a, zero);
+        let b_negative = self.lt_i32(b, zero);
+        let sum_negative = self.lt_i32(sum, zero);
+        let overflow = a_negative.xor(b_negative).not().and(a_negative.xor(sum_negative));
+        let limit = self.select_i32(a_negative, self.splat_i32(i32::MIN), self.splat_i32(i32::MAX));
+        self.select_i32(overflow, limit, sum)
     }
 
     #[inline(always)]
     fn saturating_sub_i32(self, a: Self::i32, b: Self::i32) -> Self::i32 {
-        let mut x = [0i32; 4];
-        let mut y = [0i32; 4];
-        self.store_i32(&mut x, a);
-        self.store_i32(&mut y, b);
-        for (dst, src) in x.iter_mut().zip(y.iter()) {
-            *dst = dst.saturating_sub(*src);
-        }
-        self.load_i32(&x)
+        let zero = self.splat_i32(0);
+        let difference = self.sub_i32(a, b);
+        let a_negative = self.lt_i32(a, zero);
+        let b_negative = self.lt_i32(b, zero);
+        let difference_negative = self.lt_i32(difference, zero);
+        let overflow = a_negative.xor(b_negative).and(a_negative.xor(difference_negative));
+        let limit = self.select_i32(a_negative, self.splat_i32(i32::MIN), self.splat_i32(i32::MAX));
+        self.select_i32(overflow, limit, difference)
     }
 
     #[inline(always)]
@@ -1601,26 +1629,16 @@ impl IntegerSimd for Wasm {
 
     #[inline(always)]
     fn saturating_add_u64(self, a: Self::u64, b: Self::u64) -> Self::u64 {
-        let mut x = [0u64; 2];
-        let mut y = [0u64; 2];
-        self.store_u64(&mut x, a);
-        self.store_u64(&mut y, b);
-        for (dst, src) in x.iter_mut().zip(y.iter()) {
-            *dst = dst.saturating_add(*src);
-        }
-        self.load_u64(&x)
+        let sum = self.add_u64(a, b);
+        let overflow = self.lt_u64(sum, a);
+        self.select_u64(overflow, self.splat_u64(u64::MAX), sum)
     }
 
     #[inline(always)]
     fn saturating_sub_u64(self, a: Self::u64, b: Self::u64) -> Self::u64 {
-        let mut x = [0u64; 2];
-        let mut y = [0u64; 2];
-        self.store_u64(&mut x, a);
-        self.store_u64(&mut y, b);
-        for (dst, src) in x.iter_mut().zip(y.iter()) {
-            *dst = dst.saturating_sub(*src);
-        }
-        self.load_u64(&x)
+        let difference = self.sub_u64(a, b);
+        let underflow = self.lt_u64(a, b);
+        self.select_u64(underflow, self.splat_u64(0), difference)
     }
 
     #[inline(always)]
@@ -1679,26 +1697,26 @@ impl IntegerSimd for Wasm {
 
     #[inline(always)]
     fn saturating_add_i64(self, a: Self::i64, b: Self::i64) -> Self::i64 {
-        let mut x = [0i64; 2];
-        let mut y = [0i64; 2];
-        self.store_i64(&mut x, a);
-        self.store_i64(&mut y, b);
-        for (dst, src) in x.iter_mut().zip(y.iter()) {
-            *dst = dst.saturating_add(*src);
-        }
-        self.load_i64(&x)
+        let zero = self.splat_i64(0);
+        let sum = self.add_i64(a, b);
+        let a_negative = self.lt_i64(a, zero);
+        let b_negative = self.lt_i64(b, zero);
+        let sum_negative = self.lt_i64(sum, zero);
+        let overflow = a_negative.xor(b_negative).not().and(a_negative.xor(sum_negative));
+        let limit = self.select_i64(a_negative, self.splat_i64(i64::MIN), self.splat_i64(i64::MAX));
+        self.select_i64(overflow, limit, sum)
     }
 
     #[inline(always)]
     fn saturating_sub_i64(self, a: Self::i64, b: Self::i64) -> Self::i64 {
-        let mut x = [0i64; 2];
-        let mut y = [0i64; 2];
-        self.store_i64(&mut x, a);
-        self.store_i64(&mut y, b);
-        for (dst, src) in x.iter_mut().zip(y.iter()) {
-            *dst = dst.saturating_sub(*src);
-        }
-        self.load_i64(&x)
+        let zero = self.splat_i64(0);
+        let difference = self.sub_i64(a, b);
+        let a_negative = self.lt_i64(a, zero);
+        let b_negative = self.lt_i64(b, zero);
+        let difference_negative = self.lt_i64(difference, zero);
+        let overflow = a_negative.xor(b_negative).and(a_negative.xor(difference_negative));
+        let limit = self.select_i64(a_negative, self.splat_i64(i64::MIN), self.splat_i64(i64::MAX));
+        self.select_i64(overflow, limit, difference)
     }
 
     #[inline(always)]
@@ -2240,86 +2258,97 @@ impl IntegerSimd for Wasm {
 
     #[inline(always)]
     fn reduce_sum_u8(self, a: Self::u8) -> u8 {
-        let mut data = [0u8; 16];
-        self.store_u8(&mut data, a);
-        data.into_iter().fold(0, |acc, x| acc.wrapping_add(x))
+        let x = i8x16_add(a, i8x16_shuffle::<8, 9, 10, 11, 12, 13, 14, 15, 0, 1, 2, 3, 4, 5, 6, 7>(a, a));
+        let x = i8x16_add(x, i8x16_shuffle::<4, 5, 6, 7, 0, 1, 2, 3, 0, 1, 2, 3, 4, 5, 6, 7>(x, x));
+        let x = i8x16_add(x, i8x16_shuffle::<2, 3, 0, 1, 0, 1, 2, 3, 0, 1, 2, 3, 4, 5, 6, 7>(x, x));
+        let x = i8x16_add(x, i8x16_shuffle::<1, 0, 1, 2, 3, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10>(x, x));
+        u8x16_extract_lane::<0>(x)
     }
 
     #[inline(always)]
     fn reduce_max_u8(self, a: Self::u8) -> u8 {
-        let mut data = [0u8; 16];
-        self.store_u8(&mut data, a);
-        data.into_iter().reduce(|a, b| a.max(b)).unwrap()
+        let x = u8x16_max(a, u8x16_shuffle::<8, 9, 10, 11, 12, 13, 14, 15, 0, 1, 2, 3, 4, 5, 6, 7>(a, a));
+        let x = u8x16_max(x, u8x16_shuffle::<4, 5, 6, 7, 0, 1, 2, 3, 0, 1, 2, 3, 4, 5, 6, 7>(x, x));
+        let x = u8x16_max(x, u8x16_shuffle::<2, 3, 0, 1, 0, 1, 2, 3, 0, 1, 2, 3, 4, 5, 6, 7>(x, x));
+        let x = u8x16_max(x, u8x16_shuffle::<1, 0, 1, 2, 3, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10>(x, x));
+        u8x16_extract_lane::<0>(x)
     }
 
     #[inline(always)]
     fn reduce_min_u8(self, a: Self::u8) -> u8 {
-        let mut data = [0u8; 16];
-        self.store_u8(&mut data, a);
-        data.into_iter().reduce(|a, b| a.min(b)).unwrap()
+        let x = u8x16_min(a, u8x16_shuffle::<8, 9, 10, 11, 12, 13, 14, 15, 0, 1, 2, 3, 4, 5, 6, 7>(a, a));
+        let x = u8x16_min(x, u8x16_shuffle::<4, 5, 6, 7, 0, 1, 2, 3, 0, 1, 2, 3, 4, 5, 6, 7>(x, x));
+        let x = u8x16_min(x, u8x16_shuffle::<2, 3, 0, 1, 0, 1, 2, 3, 0, 1, 2, 3, 4, 5, 6, 7>(x, x));
+        let x = u8x16_min(x, u8x16_shuffle::<1, 0, 1, 2, 3, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10>(x, x));
+        u8x16_extract_lane::<0>(x)
     }
 
     #[inline(always)]
     fn reduce_sum_i8(self, a: Self::i8) -> i8 {
-        let mut data = [0i8; 16];
-        self.store_i8(&mut data, a);
-        data.into_iter().fold(0, |acc, x| acc.wrapping_add(x))
+        self.reduce_sum_u8(a) as i8
     }
 
     #[inline(always)]
     fn reduce_max_i8(self, a: Self::i8) -> i8 {
-        let mut data = [0i8; 16];
-        self.store_i8(&mut data, a);
-        data.into_iter().reduce(|a, b| a.max(b)).unwrap()
+        let x = i8x16_max(a, i8x16_shuffle::<8, 9, 10, 11, 12, 13, 14, 15, 0, 1, 2, 3, 4, 5, 6, 7>(a, a));
+        let x = i8x16_max(x, i8x16_shuffle::<4, 5, 6, 7, 0, 1, 2, 3, 0, 1, 2, 3, 4, 5, 6, 7>(x, x));
+        let x = i8x16_max(x, i8x16_shuffle::<2, 3, 0, 1, 0, 1, 2, 3, 0, 1, 2, 3, 4, 5, 6, 7>(x, x));
+        let x = i8x16_max(x, i8x16_shuffle::<1, 0, 1, 2, 3, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10>(x, x));
+        i8x16_extract_lane::<0>(x)
     }
 
     #[inline(always)]
     fn reduce_min_i8(self, a: Self::i8) -> i8 {
-        let mut data = [0i8; 16];
-        self.store_i8(&mut data, a);
-        data.into_iter().reduce(|a, b| a.min(b)).unwrap()
+        let x = i8x16_min(a, i8x16_shuffle::<8, 9, 10, 11, 12, 13, 14, 15, 0, 1, 2, 3, 4, 5, 6, 7>(a, a));
+        let x = i8x16_min(x, i8x16_shuffle::<4, 5, 6, 7, 0, 1, 2, 3, 0, 1, 2, 3, 4, 5, 6, 7>(x, x));
+        let x = i8x16_min(x, i8x16_shuffle::<2, 3, 0, 1, 0, 1, 2, 3, 0, 1, 2, 3, 4, 5, 6, 7>(x, x));
+        let x = i8x16_min(x, i8x16_shuffle::<1, 0, 1, 2, 3, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10>(x, x));
+        i8x16_extract_lane::<0>(x)
     }
 
     #[inline(always)]
     fn reduce_sum_u16(self, a: Self::u16) -> u16 {
-        let mut data = [0u16; 8];
-        self.store_u16(&mut data, a);
-        data.into_iter().fold(0, |acc, x| acc.wrapping_add(x))
+        let x = i16x8_add(a, i16x8_shuffle::<4, 5, 6, 7, 0, 1, 2, 3>(a, a));
+        let x = i16x8_add(x, i16x8_shuffle::<2, 3, 0, 1, 0, 1, 2, 3>(x, x));
+        let x = i16x8_add(x, i16x8_shuffle::<1, 0, 1, 2, 0, 1, 2, 3>(x, x));
+        u16x8_extract_lane::<0>(x)
     }
 
     #[inline(always)]
     fn reduce_max_u16(self, a: Self::u16) -> u16 {
-        let mut data = [0u16; 8];
-        self.store_u16(&mut data, a);
-        data.into_iter().reduce(|a, b| a.max(b)).unwrap()
+        let x = u16x8_max(a, u16x8_shuffle::<4, 5, 6, 7, 0, 1, 2, 3>(a, a));
+        let x = u16x8_max(x, u16x8_shuffle::<2, 3, 0, 1, 0, 1, 2, 3>(x, x));
+        let x = u16x8_max(x, u16x8_shuffle::<1, 0, 1, 2, 0, 1, 2, 3>(x, x));
+        u16x8_extract_lane::<0>(x)
     }
 
     #[inline(always)]
     fn reduce_min_u16(self, a: Self::u16) -> u16 {
-        let mut data = [0u16; 8];
-        self.store_u16(&mut data, a);
-        data.into_iter().reduce(|a, b| a.min(b)).unwrap()
+        let x = u16x8_min(a, u16x8_shuffle::<4, 5, 6, 7, 0, 1, 2, 3>(a, a));
+        let x = u16x8_min(x, u16x8_shuffle::<2, 3, 0, 1, 0, 1, 2, 3>(x, x));
+        let x = u16x8_min(x, u16x8_shuffle::<1, 0, 1, 2, 0, 1, 2, 3>(x, x));
+        u16x8_extract_lane::<0>(x)
     }
 
     #[inline(always)]
     fn reduce_sum_i16(self, a: Self::i16) -> i16 {
-        let mut data = [0i16; 8];
-        self.store_i16(&mut data, a);
-        data.into_iter().fold(0, |acc, x| acc.wrapping_add(x))
+        self.reduce_sum_u16(a) as i16
     }
 
     #[inline(always)]
     fn reduce_max_i16(self, a: Self::i16) -> i16 {
-        let mut data = [0i16; 8];
-        self.store_i16(&mut data, a);
-        data.into_iter().reduce(|a, b| a.max(b)).unwrap()
+        let x = i16x8_max(a, i16x8_shuffle::<4, 5, 6, 7, 0, 1, 2, 3>(a, a));
+        let x = i16x8_max(x, i16x8_shuffle::<2, 3, 0, 1, 0, 1, 2, 3>(x, x));
+        let x = i16x8_max(x, i16x8_shuffle::<1, 0, 1, 2, 0, 1, 2, 3>(x, x));
+        i16x8_extract_lane::<0>(x)
     }
 
     #[inline(always)]
     fn reduce_min_i16(self, a: Self::i16) -> i16 {
-        let mut data = [0i16; 8];
-        self.store_i16(&mut data, a);
-        data.into_iter().reduce(|a, b| a.min(b)).unwrap()
+        let x = i16x8_min(a, i16x8_shuffle::<4, 5, 6, 7, 0, 1, 2, 3>(a, a));
+        let x = i16x8_min(x, i16x8_shuffle::<2, 3, 0, 1, 0, 1, 2, 3>(x, x));
+        let x = i16x8_min(x, i16x8_shuffle::<1, 0, 1, 2, 0, 1, 2, 3>(x, x));
+        i16x8_extract_lane::<0>(x)
     }
 
     #[inline(always)]
