@@ -1,10 +1,10 @@
 [package]
 name = "katar"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 rust-version = "1.89"
 authors = ["maslenn1koff"]
-description = "Portable no_std SIMD for Rust with runtime CPU feature dispatch."
+description = "portable simd abstraction with runtime dispatch :3"
 license = "MIT"
 readme = "README.md"
 repository = "https://github.com/maslenn1koff/katar"
