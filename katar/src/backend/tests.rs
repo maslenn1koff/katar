@@ -49,6 +49,19 @@ macro_rules! check_int_io {
         let values: Vec<$ty> = (0..$s::$lanes).map(|i| i as $ty).collect();
         let vector = $load($simd, &values);
         assert_eq!($store($simd, vector), values);
+        paste::paste! {
+            let raw_vector = unsafe {
+                $simd.[<load_unchecked_raw_ptr_ $ty>](values.as_ptr())
+            };
+            let mut raw_out = std::vec![0 as $ty; $s::$lanes];
+            unsafe {
+                $simd.[<store_unchecked_raw_ptr_ $ty>](
+                    raw_out.as_mut_ptr(),
+                    raw_vector,
+                );
+            }
+            assert_eq!(raw_out, values);
+        }
         assert_eq!(
             $store($simd, $simd.$splat(7 as $ty)),
             std::vec![7 as $ty; $s::$lanes]
@@ -61,6 +74,19 @@ macro_rules! check_float_io {
         let values: Vec<$ty> = (0..$s::$lanes).map(|i| i as $ty).collect();
         let vector = $load($simd, &values);
         assert_eq!($store($simd, vector), values);
+        paste::paste! {
+            let raw_vector = unsafe {
+                $simd.[<load_unchecked_raw_ptr_ $ty>](values.as_ptr())
+            };
+            let mut raw_out = std::vec![0.0 as $ty; $s::$lanes];
+            unsafe {
+                $simd.[<store_unchecked_raw_ptr_ $ty>](
+                    raw_out.as_mut_ptr(),
+                    raw_vector,
+                );
+            }
+            assert_eq!(raw_out, values);
+        }
         assert_eq!(
             $store($simd, $simd.$splat(7.0)),
             std::vec![7.0; $s::$lanes]

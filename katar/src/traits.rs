@@ -39,6 +39,20 @@ macro_rules! define_io_ops {
             ///
             /// UB if `dst.len()` is shorter than the lane count.
             unsafe fn [<store_unchecked_ $ty>](self, dst: &mut [$ty], value: Self::$ty);
+
+            /// Loads the first `LANES` elements of `src`.
+            ///
+            /// # Safety
+            ///
+            /// UB if `src.len()` is shorter than the lane count.
+            unsafe fn [<load_unchecked_raw_ptr_ $ty>](self, value: *const $ty) -> Self::$ty;
+
+            /// Stores the vector into the first `LANES` elements of `dst`.
+            ///
+            /// # Safety
+            ///
+            /// UB if `dst.len()` is shorter than the lane count.
+            unsafe fn [<store_unchecked_raw_ptr_ $ty>](self, dst: *mut $ty, value: Self::$ty);
         }
     };
 }

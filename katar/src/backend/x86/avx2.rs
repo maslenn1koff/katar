@@ -332,6 +332,16 @@ impl FloatSimd for Avx2Fma {
     }
 
     #[inline(always)]
+    unsafe fn load_unchecked_raw_ptr_f32(self, src: *const f32) -> Self::f32 {
+        unsafe { _mm256_loadu_ps(src) }
+    }
+
+    #[inline(always)]
+    unsafe fn load_unchecked_raw_ptr_f64(self, src: *const f64) -> Self::f64 {
+        unsafe { _mm256_loadu_pd(src) }
+    }
+
+    #[inline(always)]
     unsafe fn store_unchecked_f32(self, dst: &mut [f32], value: Self::f32) {
         unsafe { _mm256_storeu_ps(dst.as_mut_ptr(), value) }
     }
@@ -339,6 +349,16 @@ impl FloatSimd for Avx2Fma {
     #[inline(always)]
     unsafe fn store_unchecked_f64(self, dst: &mut [f64], value: Self::f64) {
         unsafe { _mm256_storeu_pd(dst.as_mut_ptr(), value) }
+    }
+
+    #[inline(always)]
+    unsafe fn store_unchecked_raw_ptr_f32(self, dst: *mut f32, value: Self::f32) {
+        unsafe { _mm256_storeu_ps(dst, value) }
+    }
+
+    #[inline(always)]
+    unsafe fn store_unchecked_raw_ptr_f64(self, dst: *mut f64, value: Self::f64) {
+        unsafe { _mm256_storeu_pd(dst, value) }
     }
 
     #[inline(always)]
@@ -698,6 +718,15 @@ impl IntegerSimd for Avx2Fma {
     const b16_lanes: usize = 16;
     const b32_lanes: usize = 8;
     const b64_lanes: usize = 4;
+
+    define_raw_ptr_io_ops!(u8, b8_lanes);
+    define_raw_ptr_io_ops!(i8, b8_lanes);
+    define_raw_ptr_io_ops!(u16, b16_lanes);
+    define_raw_ptr_io_ops!(i16, b16_lanes);
+    define_raw_ptr_io_ops!(u32, b32_lanes);
+    define_raw_ptr_io_ops!(i32, b32_lanes);
+    define_raw_ptr_io_ops!(u64, b64_lanes);
+    define_raw_ptr_io_ops!(i64, b64_lanes);
 
     #[inline(always)]
     fn splat_u8(self, value: u8) -> Self::u8 {

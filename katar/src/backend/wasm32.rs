@@ -288,6 +288,9 @@ impl FloatSimd for Wasm {
     const f32_lanes: usize = 4;
     const f64_lanes: usize = 2;
 
+    define_raw_ptr_io_ops!(f32, f32_lanes);
+    define_raw_ptr_io_ops!(f64, f64_lanes);
+
     #[inline(always)]
     fn splat_f32(self, value: f32) -> Self::f32 {
         f32x4_splat(value)
@@ -678,6 +681,15 @@ impl IntegerSimd for Wasm {
     const b16_lanes: usize = 8;
     const b32_lanes: usize = 4;
     const b64_lanes: usize = 2;
+
+    define_raw_ptr_io_ops!(u8, b8_lanes);
+    define_raw_ptr_io_ops!(i8, b8_lanes);
+    define_raw_ptr_io_ops!(u16, b16_lanes);
+    define_raw_ptr_io_ops!(i16, b16_lanes);
+    define_raw_ptr_io_ops!(u32, b32_lanes);
+    define_raw_ptr_io_ops!(i32, b32_lanes);
+    define_raw_ptr_io_ops!(u64, b64_lanes);
+    define_raw_ptr_io_ops!(i64, b64_lanes);
 
     #[inline(always)]
     fn splat_u8(self, value: u8) -> Self::u8 {

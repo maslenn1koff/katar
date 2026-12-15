@@ -7,6 +7,8 @@ macro_rules! define_io_ops {
             #[inline(always)] fn [<splat_ $ty>](self, value: $ty) -> Self::$ty { [value; $lanes] }
             #[inline(always)] unsafe fn [<load_unchecked_ $ty>](self, src: &[$ty]) -> Self::$ty { core::array::from_fn(|i| unsafe { *src.get_unchecked(i) }) }
             #[inline(always)] unsafe fn [<store_unchecked_ $ty>](self, dst: &mut [$ty], value: Self::$ty) { for i in 0..$lanes { unsafe { *dst.get_unchecked_mut(i) = value[i] }} }
+            #[inline(always)] unsafe fn [<load_unchecked_raw_ptr_ $ty>](self, src: *const $ty) -> Self::$ty { core::array::from_fn(|i| unsafe { *src.add(i) }) }
+            #[inline(always)] unsafe fn [<store_unchecked_raw_ptr_ $ty>](self, dst: *mut $ty, value: Self::$ty) { for i in 0..$lanes { unsafe { *dst.add(i) = value[i] }} }
         }
     };
 }
