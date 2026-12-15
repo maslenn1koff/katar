@@ -288,8 +288,25 @@ impl FloatSimd for Wasm {
     const f32_lanes: usize = 4;
     const f64_lanes: usize = 2;
 
-    define_raw_ptr_io_ops!(f32, f32_lanes);
-    define_raw_ptr_io_ops!(f64, f64_lanes);
+    #[inline(always)]
+    unsafe fn load_unchecked_raw_ptr_f32(self, src: *const f32) -> Self::f32 {
+        unsafe { v128_load(src as *const v128) }
+    }
+
+    #[inline(always)]
+    unsafe fn load_unchecked_raw_ptr_f64(self, src: *const f64) -> Self::f64 {
+        unsafe { v128_load(src as *const v128) }
+    }
+
+    #[inline(always)]
+    unsafe fn store_unchecked_raw_ptr_f32(self, dst: *mut f32, value: Self::f32) {
+        unsafe { v128_store(dst as *mut v128, value) }
+    }
+
+    #[inline(always)]
+    unsafe fn store_unchecked_raw_ptr_f64(self, dst: *mut f64, value: Self::f64) {
+        unsafe { v128_store(dst as *mut v128, value) }
+    }
 
     #[inline(always)]
     fn splat_f32(self, value: f32) -> Self::f32 {
@@ -682,14 +699,85 @@ impl IntegerSimd for Wasm {
     const b32_lanes: usize = 4;
     const b64_lanes: usize = 2;
 
-    define_raw_ptr_io_ops!(u8, b8_lanes);
-    define_raw_ptr_io_ops!(i8, b8_lanes);
-    define_raw_ptr_io_ops!(u16, b16_lanes);
-    define_raw_ptr_io_ops!(i16, b16_lanes);
-    define_raw_ptr_io_ops!(u32, b32_lanes);
-    define_raw_ptr_io_ops!(i32, b32_lanes);
-    define_raw_ptr_io_ops!(u64, b64_lanes);
-    define_raw_ptr_io_ops!(i64, b64_lanes);
+    #[inline(always)]
+    unsafe fn load_unchecked_raw_ptr_u8(self, src: *const u8) -> Self::u8 {
+        unsafe { v128_load(src as *const v128) }
+    }
+
+    #[inline(always)]
+    unsafe fn load_unchecked_raw_ptr_i8(self, src: *const i8) -> Self::i8 {
+        unsafe { v128_load(src as *const v128) }
+    }
+
+    #[inline(always)]
+    unsafe fn load_unchecked_raw_ptr_u16(self, src: *const u16) -> Self::u16 {
+        unsafe { v128_load(src as *const v128) }
+    }
+
+    #[inline(always)]
+    unsafe fn load_unchecked_raw_ptr_i16(self, src: *const i16) -> Self::i16 {
+        unsafe { v128_load(src as *const v128) }
+    }
+
+    #[inline(always)]
+    unsafe fn load_unchecked_raw_ptr_u32(self, src: *const u32) -> Self::u32 {
+        unsafe { v128_load(src as *const v128) }
+    }
+
+    #[inline(always)]
+    unsafe fn load_unchecked_raw_ptr_i32(self, src: *const i32) -> Self::i32 {
+        unsafe { v128_load(src as *const v128) }
+    }
+
+    #[inline(always)]
+    unsafe fn load_unchecked_raw_ptr_u64(self, src: *const u64) -> Self::u64 {
+        unsafe { v128_load(src as *const v128) }
+    }
+
+    #[inline(always)]
+    unsafe fn load_unchecked_raw_ptr_i64(self, src: *const i64) -> Self::i64 {
+        unsafe { v128_load(src as *const v128) }
+    }
+
+    #[inline(always)]
+    unsafe fn store_unchecked_raw_ptr_u8(self, dst: *mut u8, value: Self::u8) {
+        unsafe { v128_store(dst as *mut v128, value) }
+    }
+
+    #[inline(always)]
+    unsafe fn store_unchecked_raw_ptr_i8(self, dst: *mut i8, value: Self::i8) {
+        unsafe { v128_store(dst as *mut v128, value) }
+    }
+
+    #[inline(always)]
+    unsafe fn store_unchecked_raw_ptr_u16(self, dst: *mut u16, value: Self::u16) {
+        unsafe { v128_store(dst as *mut v128, value) }
+    }
+
+    #[inline(always)]
+    unsafe fn store_unchecked_raw_ptr_i16(self, dst: *mut i16, value: Self::i16) {
+        unsafe { v128_store(dst as *mut v128, value) }
+    }
+
+    #[inline(always)]
+    unsafe fn store_unchecked_raw_ptr_u32(self, dst: *mut u32, value: Self::u32) {
+        unsafe { v128_store(dst as *mut v128, value) }
+    }
+
+    #[inline(always)]
+    unsafe fn store_unchecked_raw_ptr_i32(self, dst: *mut i32, value: Self::i32) {
+        unsafe { v128_store(dst as *mut v128, value) }
+    }
+
+    #[inline(always)]
+    unsafe fn store_unchecked_raw_ptr_u64(self, dst: *mut u64, value: Self::u64) {
+        unsafe { v128_store(dst as *mut v128, value) }
+    }
+
+    #[inline(always)]
+    unsafe fn store_unchecked_raw_ptr_i64(self, dst: *mut i64, value: Self::i64) {
+        unsafe { v128_store(dst as *mut v128, value) }
+    }
 
     #[inline(always)]
     fn splat_u8(self, value: u8) -> Self::u8 {

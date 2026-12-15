@@ -719,14 +719,85 @@ impl IntegerSimd for Avx2Fma {
     const b32_lanes: usize = 8;
     const b64_lanes: usize = 4;
 
-    define_raw_ptr_io_ops!(u8, b8_lanes);
-    define_raw_ptr_io_ops!(i8, b8_lanes);
-    define_raw_ptr_io_ops!(u16, b16_lanes);
-    define_raw_ptr_io_ops!(i16, b16_lanes);
-    define_raw_ptr_io_ops!(u32, b32_lanes);
-    define_raw_ptr_io_ops!(i32, b32_lanes);
-    define_raw_ptr_io_ops!(u64, b64_lanes);
-    define_raw_ptr_io_ops!(i64, b64_lanes);
+    #[inline(always)]
+    unsafe fn load_unchecked_raw_ptr_u8(self, src: *const u8) -> Self::u8 {
+        unsafe { _mm256_loadu_si256(src as *const __m256i) }
+    }
+
+    #[inline(always)]
+    unsafe fn load_unchecked_raw_ptr_i8(self, src: *const i8) -> Self::i8 {
+        unsafe { _mm256_loadu_si256(src as *const __m256i) }
+    }
+
+    #[inline(always)]
+    unsafe fn load_unchecked_raw_ptr_u16(self, src: *const u16) -> Self::u16 {
+        unsafe { _mm256_loadu_si256(src as *const __m256i) }
+    }
+
+    #[inline(always)]
+    unsafe fn load_unchecked_raw_ptr_i16(self, src: *const i16) -> Self::i16 {
+        unsafe { _mm256_loadu_si256(src as *const __m256i) }
+    }
+
+    #[inline(always)]
+    unsafe fn load_unchecked_raw_ptr_u32(self, src: *const u32) -> Self::u32 {
+        unsafe { _mm256_loadu_si256(src as *const __m256i) }
+    }
+
+    #[inline(always)]
+    unsafe fn load_unchecked_raw_ptr_i32(self, src: *const i32) -> Self::i32 {
+        unsafe { _mm256_loadu_si256(src as *const __m256i) }
+    }
+
+    #[inline(always)]
+    unsafe fn load_unchecked_raw_ptr_u64(self, src: *const u64) -> Self::u64 {
+        unsafe { _mm256_loadu_si256(src as *const __m256i) }
+    }
+
+    #[inline(always)]
+    unsafe fn load_unchecked_raw_ptr_i64(self, src: *const i64) -> Self::i64 {
+        unsafe { _mm256_loadu_si256(src as *const __m256i) }
+    }
+
+    #[inline(always)]
+    unsafe fn store_unchecked_raw_ptr_u8(self, dst: *mut u8, value: Self::u8) {
+        unsafe { _mm256_storeu_si256(dst as *mut __m256i, value) }
+    }
+
+    #[inline(always)]
+    unsafe fn store_unchecked_raw_ptr_i8(self, dst: *mut i8, value: Self::i8) {
+        unsafe { _mm256_storeu_si256(dst as *mut __m256i, value) }
+    }
+
+    #[inline(always)]
+    unsafe fn store_unchecked_raw_ptr_u16(self, dst: *mut u16, value: Self::u16) {
+        unsafe { _mm256_storeu_si256(dst as *mut __m256i, value) }
+    }
+
+    #[inline(always)]
+    unsafe fn store_unchecked_raw_ptr_i16(self, dst: *mut i16, value: Self::i16) {
+        unsafe { _mm256_storeu_si256(dst as *mut __m256i, value) }
+    }
+
+    #[inline(always)]
+    unsafe fn store_unchecked_raw_ptr_u32(self, dst: *mut u32, value: Self::u32) {
+        unsafe { _mm256_storeu_si256(dst as *mut __m256i, value) }
+    }
+
+    #[inline(always)]
+    unsafe fn store_unchecked_raw_ptr_i32(self, dst: *mut i32, value: Self::i32) {
+        unsafe { _mm256_storeu_si256(dst as *mut __m256i, value) }
+    }
+
+    #[inline(always)]
+    unsafe fn store_unchecked_raw_ptr_u64(self, dst: *mut u64, value: Self::u64) {
+        unsafe { _mm256_storeu_si256(dst as *mut __m256i, value) }
+    }
+
+    #[inline(always)]
+    unsafe fn store_unchecked_raw_ptr_i64(self, dst: *mut i64, value: Self::i64) {
+        unsafe { _mm256_storeu_si256(dst as *mut __m256i, value) }
+    }
 
     #[inline(always)]
     fn splat_u8(self, value: u8) -> Self::u8 {
