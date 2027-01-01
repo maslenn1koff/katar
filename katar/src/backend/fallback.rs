@@ -7,14 +7,14 @@ macro_rules! define_io_ops {
             #[inline(always)] fn [<splat_ $ty>](self, value: $ty) -> Self::$ty { [value; $lanes] }
             #[inline(always)] unsafe fn [<load_unchecked_raw_ptr_ $ty>](self, src: *const $ty) -> Self::$ty { core::array::from_fn(|i| unsafe { *src.add(i) }) }
             #[inline(always)] unsafe fn [<store_unchecked_raw_ptr_ $ty>](self, dst: *mut $ty, value: Self::$ty) { for i in 0..$lanes { unsafe { *dst.add(i) = value[i] }} }
-            
+
             #[inline(always)]
             unsafe fn [<load_masked_unchecked_raw_ptr_ $ty>](self, src: *const $ty, mask: Self::$mask) -> Self::$ty {
                 core::array::from_fn(|i| {
                     if mask.0[i] { unsafe { *src.add(i) } } else { 0 as $ty }
                 })
             }
-            
+
             #[inline(always)]
             unsafe fn [<store_masked_unchecked_raw_ptr_ $ty>](self, dst: *mut $ty, value: Self::$ty, mask: Self::$mask) {
                 for i in 0..$lanes {
