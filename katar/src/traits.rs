@@ -1,52 +1,50 @@
 macro_rules! define_io_ops {
     ($ty:ident, $lanes:ident, $mask:ident) => {
         paste::paste! {
-            #[inline(always)]
             /// Loads the first `LANES` elements of `src`.
             ///
             /// # Panics
             ///
             /// Panics if `src.len()` is shorter than the lane count.
-            fn [<load_ $ty>](self, value: &[$ty]) -> Self::$ty {
-                assert!(value.len() >= Self::$lanes);
-                unsafe { self.[<load_unchecked_ $ty>](value) }
+            #[inline(always)]
+            fn [<load_ $ty>](self, src: &[$ty]) -> Self::$ty {
+                assert!(src.len() >= Self::$lanes);
+                unsafe { self.[<load_unchecked_ $ty>](src) }
             }
 
-            #[inline(always)]
             /// Loads the first `LANES` elements of `src`, setting lanes whose
             /// mask bit is unset to zero.
             ///
             /// # Panics
             ///
             /// Panics if `src.len()` is shorter than the lane count.
+            #[inline(always)]
             fn [<load_masked_ $ty>](self, src: &[$ty], mask: Self::$mask) -> Self::$ty {
-                let loaded = self.[<load_ $ty>](src);
-                let zero = self.[<splat_ $ty>](0 as $ty);
-                self.[<select_ $ty>](mask, loaded, zero)
+                assert!(src.len() >= Self::$lanes);
+                unsafe { self.[<load_masked_unchecked_ $ty>](src, mask) }
             }
 
+            /// Stores the vector into the first `LANES` elements of `dst`.
+            ///
+            /// # Panics
+            ///
+            /// Panics if `dst.len()` is shorter than the lane count.
             #[inline(always)]
+            fn [<store_ $ty>](self, dst: &mut [$ty], value: Self::$ty) {
+                assert!(dst.len() >= Self::$lanes);
+                unsafe { self.[<store_unchecked_ $ty>](dst, value) }
+            }
+
             /// Stores the vector into the first `LANES` elements of `dst`,
             /// leaving lanes whose mask bit is unset unchanged.
             ///
             /// # Panics
             ///
             /// Panics if `dst.len()` is shorter than the lane count.
-            fn [<store_masked_ $ty>](self, dst: &mut [$ty], value: Self::$ty, mask: Self::$mask) {
-                let old = self.[<load_ $ty>](&dst[..]);
-                let merged = self.[<select_ $ty>](mask, value, old);
-                self.[<store_ $ty>](dst, merged);
-            }
-
             #[inline(always)]
-            /// Stores the vector into the first `LANES` elements of `dst`.
-            ///
-            /// # Panics
-            ///
-            /// Panics if `dst.len()` is shorter than the lane count.
-            fn [<store_ $ty>](self, dst: &mut [$ty], value: Self::$ty) {
+            fn [<store_masked_ $ty>](self, dst: &mut [$ty], value: Self::$ty, mask: Self::$mask) {
                 assert!(dst.len() >= Self::$lanes);
-                unsafe { self.[<store_unchecked_ $ty>](dst, value) }
+                unsafe { self.[<store_masked_unchecked_ $ty>](dst, value, mask) }
             }
 
             /// Returns a vector with every lane set to `value`.
@@ -57,21 +55,58 @@ macro_rules! define_io_ops {
             /// # Safety
             ///
             /// UB if `src.len()` is shorter than the lane count.
-            unsafe fn [<load_unchecked_ $ty>](self, value: &[$ty]) -> Self::$ty;
+            #[inline(always)]
+            unsafe fn [<load_unchecked_ $ty>](self, src: &[$ty]) -> Self::$ty {
+                unsafe { self.[<load_unchecked_raw_ptr_ $ty>](src.as_ptr()) }
+            }
+
+            /// Loads the first `LANES` elements of `src`, setting lanes whose
+            /// mask bit is unset to zero.
+            ///
+            /// # Safety
+            ///
+            /// UB if `src.len()` is shorter than the lane count.
+            #[inline(always)]
+            unsafe fn [<load_masked_unchecked_ $ty>](self, src: &[$ty], mask: Self::$mask) -> Self::$ty {
+                unsafe { self.[<load_masked_unchecked_raw_ptr_ $ty>](src.as_ptr(), mask) }
+            }
 
             /// Stores the vector into the first `LANES` elements of `dst`.
             ///
             /// # Safety
             ///
             /// UB if `dst.len()` is shorter than the lane count.
-            unsafe fn [<store_unchecked_ $ty>](self, dst: &mut [$ty], value: Self::$ty);
+            #[inline(always)]
+            unsafe fn [<store_unchecked_ $ty>](self, dst: &mut [$ty], value: Self::$ty) {
+                unsafe { self.[<store_unchecked_raw_ptr_ $ty>](dst.as_mut_ptr(), value) }
+            }
+
+            /// Stores the vector into the first `LANES` elements of `dst`,
+            /// leaving lanes whose mask bit is unset unchanged.
+            ///
+            /// # Safety
+            ///
+            /// UB if `dst.len()` is shorter than the lane count.
+            #[inline(always)]
+            unsafe fn [<store_masked_unchecked_ $ty>](self, dst: &mut [$ty], value: Self::$ty, mask: Self::$mask) {
+                unsafe { self.[<store_masked_unchecked_raw_ptr_ $ty>](dst.as_mut_ptr(), value, mask) }
+            }
 
             /// Loads the first `LANES` elements from `src`.
             ///
             /// # Safety
             ///
             /// UB if `src` is not valid for reads of `LANES` elements.
-            unsafe fn [<load_unchecked_raw_ptr_ $ty>](self, value: *const $ty) -> Self::$ty;
+            unsafe fn [<load_unchecked_raw_ptr_ $ty>](self, src: *const $ty) -> Self::$ty;
+
+            /// Loads from `src`, setting lanes whose mask bit is unset to zero.
+            /// Inactive lanes are not read.
+            ///
+            /// # Safety
+            ///
+            /// UB if any active lane of `src` is not valid for reads, or if
+            /// `src` is not properly aligned for the element type.
+            unsafe fn [<load_masked_unchecked_raw_ptr_ $ty>](self, src: *const $ty, mask: Self::$mask) -> Self::$ty;
 
             /// Stores the vector into the first `LANES` elements at `dst`.
             ///
@@ -79,6 +114,15 @@ macro_rules! define_io_ops {
             ///
             /// UB if `dst` is not valid for writes of `LANES` elements.
             unsafe fn [<store_unchecked_raw_ptr_ $ty>](self, dst: *mut $ty, value: Self::$ty);
+
+            /// Stores `value` into `dst` for active lanes only, leaving
+            /// inactive lanes untouched without reading them.
+            ///
+            /// # Safety
+            ///
+            /// UB if any active lane of `dst` is not valid for writes, or if
+            /// `dst` is not properly aligned for the element type.
+            unsafe fn [<store_masked_unchecked_raw_ptr_ $ty>](self, dst: *mut $ty, value: Self::$ty, mask: Self::$mask);
         }
     };
 }
