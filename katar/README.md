@@ -10,8 +10,6 @@
 over SSE2, SSE4.1, AVX2 + FMA, AVX-512, NEON and WebAssembly SIMD, with a
 scalar fallback. The best backend for the current CPU is selected at runtime.
 
-Requires Rust 1.89 or newer. Documentation is available at https://docs.rs/katar.
-
 ## Usage
 
 Add `katar` to `Cargo.toml`:
