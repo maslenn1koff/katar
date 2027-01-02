@@ -876,33 +876,89 @@ fn test_float_lane_ops<S: FloatSimd>(simd: S) {
 }
 
 macro_rules! backend_tests {
-    ($name:ident, $backend:expr, [$($case:ident => $test:ident),* $(,)?]) => {
+    ($name:ident, $backend:expr, $enabled:expr, [$($case:ident => $test:ident),* $(,)?]) => {
         mod $name {
             use super::*;
-            $(#[test] fn $case() { $test($backend); })*
+
+            $(
+                #[test]
+                fn $case() {
+                    if $enabled {
+                        $test($backend);
+                    }
+                }
+            )*
         }
     };
 }
 
-backend_tests!(scalar_fallback, Scalar, [
-    int_load_store_splat_and_masked_io => test_int_io,
-    int_mask_bits => test_int_masks,
-    float_load_store_splat_and_masked_io => test_float_io,
-    float_mask_bits => test_float_masks,
-    int_bitand_bitor_bitxor_bitnot_bitandnot => test_int_bitwise,
-    int_count_ones_leading_zeros_trailing_zeros => test_int_bitman,
-    int_add_sub_mul_abs_neg_min_max_saturating => test_int_arithmetic,
-    int_shl_shr_shlv_shrv => test_int_shift,
-    int_avg_round => test_int_avg_round,
-    int_compare_select => test_int_compare_select,
-    int_reduce_sum_min_max => test_int_reduce,
-    int_extract_insert => test_int_lane_ops,
-    int_permute_shuffle => test_int_permute_shuffle,
-    int_widen_narrow => test_int_widen_narrow,
-    float_add_sub_mul_div_min_max_abs_neg_sqrt => test_float_arithmetic,
-    float_bitand_bitor_bitxor_bitnot_bitandnot => test_float_bitwise,
-    float_mul_add_mul_sub_nmul_add_nmul_sub => test_float_fma,
-    float_reduce_sum_min_max => test_float_reduce,
-    float_compare_select => test_float_compare_select,
-    float_extract_insert => test_float_lane_ops,
-]);
+macro_rules! register_backend {
+    ($name:ident, $backend:expr, $enabled:expr) => {
+        backend_tests!($name, $backend, $enabled, [
+            int_load_store_splat_and_masked_io => test_int_io,
+            int_mask_bits => test_int_masks,
+            float_load_store_splat_and_masked_io => test_float_io,
+            float_mask_bits => test_float_masks,
+            int_bitand_bitor_bitxor_bitnot_bitandnot => test_int_bitwise,
+            int_count_ones_leading_zeros_trailing_zeros => test_int_bitman,
+            int_add_sub_mul_abs_neg_min_max_saturating => test_int_arithmetic,
+            int_shl_shr_shlv_shrv => test_int_shift,
+            int_avg_round => test_int_avg_round,
+            int_compare_select => test_int_compare_select,
+            int_reduce_sum_min_max => test_int_reduce,
+            int_extract_insert => test_int_lane_ops,
+            int_permute_shuffle => test_int_permute_shuffle,
+            int_widen_narrow => test_int_widen_narrow,
+            float_add_sub_mul_div_min_max_abs_neg_sqrt => test_float_arithmetic,
+            float_bitand_bitor_bitxor_bitnot_bitandnot => test_float_bitwise,
+            float_mul_add_mul_sub_nmul_add_nmul_sub => test_float_fma,
+            float_reduce_sum_min_max => test_float_reduce,
+            float_compare_select => test_float_compare_select,
+            float_extract_insert => test_float_lane_ops,
+        ]);
+    };
+}
+
+register_backend!(scalar_fallback, Scalar, true);
+
+#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+register_backend!(sse2, crate::backend::x86::sse2::Sse2, crate::is_x86_feature_detected!("sse2"));
+
+#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+register_backend!(
+    sse4_1,
+    crate::backend::x86::sse4_1::Sse4_1,
+    crate::is_x86_feature_detected!("sse2") && crate::is_x86_feature_detected!("sse4.1")
+);
+
+#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+register_backend!(
+    avx2_fma,
+    crate::backend::x86::avx2::Avx2Fma,
+    crate::is_x86_feature_detected!("avx2") && crate::is_x86_feature_detected!("fma")
+);
+
+#[cfg(all(feature = "avx512", any(target_arch = "x86", target_arch = "x86_64")))]
+register_backend!(
+    avx512,
+    crate::backend::x86::avx512::Avx512Software::new(),
+    crate::is_x86_feature_detected!("avx512f") && crate::is_x86_feature_detected!("avx512bw") && crate::is_x86_feature_detected!("avx512dq")
+);
+
+#[cfg(all(feature = "avx512", any(target_arch = "x86", target_arch = "x86_64")))]
+register_backend!(
+    avx512_ex,
+    crate::backend::x86::avx512::Avx512Native::new(),
+    crate::is_x86_feature_detected!("avx512f")
+        && crate::is_x86_feature_detected!("avx512bw")
+        && crate::is_x86_feature_detected!("avx512dq")
+        && crate::is_x86_feature_detected!("avx512bitalg")
+        && crate::is_x86_feature_detected!("avx512cd")
+        && crate::is_x86_feature_detected!("avx512vpopcntdq")
+);
+
+#[cfg(target_arch = "aarch64")]
+register_backend!(neon, crate::backend::aarch64::neon::Neon, true);
+
+#[cfg(all(target_arch = "wasm32", target_feature = "simd128"))]
+register_backend!(wasm32, crate::backend::wasm32::Wasm, true);

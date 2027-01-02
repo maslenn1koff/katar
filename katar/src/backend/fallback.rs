@@ -9,6 +9,32 @@ macro_rules! define_io_ops {
             #[inline(always)] unsafe fn [<store_unchecked_raw_ptr_ $ty>](self, dst: *mut $ty, value: Self::$ty) { for i in 0..$lanes { unsafe { *dst.add(i) = value[i] }} }
 
             #[inline(always)]
+            fn [<load_masked_ $ty>](self, src: &[$ty], mask: Self::$mask) -> Self::$ty {
+                assert!(src.len() >= $lanes);
+                unsafe { self.[<load_masked_unchecked_ $ty>](src, mask) }
+            }
+
+            #[inline(always)]
+            fn [<store_masked_ $ty>](self, dst: &mut [$ty], value: Self::$ty, mask: Self::$mask) {
+                assert!(dst.len() >= $lanes);
+                unsafe { self.[<store_masked_unchecked_ $ty>](dst, value, mask) }
+            }
+
+            #[inline(always)]
+            unsafe fn [<load_masked_unchecked_ $ty>](self, src: &[$ty], mask: Self::$mask) -> Self::$ty {
+                let loaded = unsafe { self.[<load_unchecked_raw_ptr_ $ty>](src.as_ptr()) };
+                let zero = self.[<splat_ $ty>](0 as $ty);
+                self.[<select_ $ty>](mask, loaded, zero)
+            }
+
+            #[inline(always)]
+            unsafe fn [<store_masked_unchecked_ $ty>](self, dst: &mut [$ty], value: Self::$ty, mask: Self::$mask) {
+                let old = unsafe { self.[<load_unchecked_raw_ptr_ $ty>](dst.as_ptr()) };
+                let merged = self.[<select_ $ty>](mask, value, old);
+                unsafe { self.[<store_unchecked_raw_ptr_ $ty>](dst.as_mut_ptr(), merged) };
+            }
+
+            #[inline(always)]
             unsafe fn [<load_masked_unchecked_raw_ptr_ $ty>](self, src: *const $ty, mask: Self::$mask) -> Self::$ty {
                 core::array::from_fn(|i| {
                     if mask.0[i] { unsafe { *src.add(i) } } else { 0 as $ty }
@@ -449,11 +475,6 @@ impl<const LANES: usize> MaskSimd for ScalarMask<LANES> {
     }
 
     #[inline(always)]
-    fn not(self) -> Self {
-        ScalarMask(core::array::from_fn(|i| !self.0[i]))
-    }
-
-    #[inline(always)]
     fn or(self, other: Self) -> Self {
         ScalarMask(core::array::from_fn(|i| self.0[i] | other.0[i]))
     }
@@ -461,6 +482,11 @@ impl<const LANES: usize> MaskSimd for ScalarMask<LANES> {
     #[inline(always)]
     fn and(self, other: Self) -> Self {
         ScalarMask(core::array::from_fn(|i| self.0[i] & other.0[i]))
+    }
+
+    #[inline(always)]
+    fn not(self) -> Self {
+        ScalarMask(core::array::from_fn(|i| !self.0[i]))
     }
 
     #[inline(always)]
