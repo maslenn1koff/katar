@@ -1,3 +1,125 @@
+//! Portable SIMD kernels with runtime CPU dispatch.
+//!
+//! Write a kernel once as a [`SimdOp`] implementation, generic over
+//! [`traits::Simd`], and execute it on the best instruction set available for
+//! the current CPU. The same code compiles for x86/x86-64 (SSE2, SSE4.1,
+//! AVX2 + FMA, optional AVX-512), AArch64 NEON, WebAssembly SIMD128, and a
+//! scalar fallback.
+//!
+//! The crate is `no_std` and performs no allocation.
+//!
+//! # Example
+//!
+//! ```rust
+//! use katar::prelude::*;
+//!
+//! struct Affine<'a> {
+//!     data: &'a mut [f32],
+//!     scale: f32,
+//!     bias: f32,
+//! }
+//!
+//! impl SimdOp for Affine<'_> {
+//!     type Result = ();
+//!
+//!     #[inline(always)]
+//!     fn call<S: Simd>(self, simd: S) {
+//!         let scale = simd.splat_f32(self.scale);
+//!         let bias = simd.splat_f32(self.bias);
+//!         let mut chunks = self.data.chunks_exact_mut(S::f32_lanes);
+//!
+//!         for chunk in &mut chunks {
+//!             let x = simd.load_f32(chunk);
+//!             let y = simd.mul_add_f32(x, scale, bias);
+//!             simd.store_f32(chunk, y);
+//!         }
+//!
+//!         for x in chunks.into_remainder() {
+//!             *x = *x * self.scale + self.bias;
+//!         }
+//!     }
+//! }
+//!
+//! let mut data = [1.0_f32, 2.0, 3.0, 4.0, 5.0];
+//! SimdContext::new().dispatch(Affine {
+//!     data: &mut data,
+//!     scale: 2.0,
+//!     bias: 1.0,
+//! });
+//! assert_eq!(data, [3.0, 5.0, 7.0, 9.0, 11.0]);
+//! ```
+//!
+//! # API overview
+//!
+//! [`SimdOp`] carries the operation's inputs and a `Result` type. Its `call`
+//! method is generic over the backend, so each backend gets a monomorphized
+//! copy of the kernel. Marking `call` with `#[inline(always)]` lets the
+//! backend intrinsics inline into the trampoline.
+//!
+//! [`SimdContext`] stores the selected backend. [`SimdContext::new`] probes the
+//! CPU features and chooses the best usable backend; the `with_*` constructors
+//! select a specific one where it is available. [`SimdContext::dispatch`] then
+//! enters the corresponding `#[target_feature]` trampoline and invokes the
+//! operation there.
+//!
+//! [`traits::Simd`] combines [`traits::FloatSimd`] and
+//! [`traits::IntegerSimd`]. These traits define vector types, lane counts,
+//! loads and stores, arithmetic, FMA, comparisons and masks
+//! ([`traits::MaskSimd`]), reductions, shifts, permutes, widening/narrowing,
+//! and bit operations. Since lane counts vary by backend, read them from
+//! `S::f32_lanes`, `S::i8_lanes`, and similar associated constants rather than
+//! assuming a fixed width. [`utils`] provides helpers such as
+//! [`utils::chunks_simd_f32`] that yield complete SIMD blocks and leave a
+//! scalar tail.
+//!
+//! The [`prelude`] re-exports the traits, chunk helpers, [`SimdOp`],
+//! [`SimdContext`], and [`Backend`].
+//!
+//! # Backends
+//!
+//! | Backend | Target |
+//! | --- | --- |
+//! | AVX-512 / AVX-512EX | x86/x86-64, `avx512` feature |
+//! | AVX2 + FMA | x86/x86-64 |
+//! | SSE4.1 | x86/x86-64 |
+//! | SSE2 | x86/x86-64 |
+//! | NEON | AArch64 |
+//! | SIMD128 | wasm32 with `simd128` |
+//! | Scalar fallback | any target |
+//!
+//! On x86/x86-64, [`SimdContext::new`] tries AVX-512 (when compiled in),
+//! AVX2 + FMA, SSE4.1, and SSE2, in that order. AVX-512EX is chosen over
+//! AVX-512 when the extra `avx512bitalg`, `avx512cd`, and `avx512vpopcntdq`
+//! features are present. NEON is used on AArch64, and SIMD128 on wasm32 when
+//! enabled at compile time. Anything else falls back to scalar code.
+//!
+//! # Features
+//!
+//! - `avx512`: compile the AVX-512 and AVX-512EX backends and their `with_*`
+//!   constructors. Disabled by default. Runtime feature detection still applies.
+//!
+//! # Safety
+//!
+//! Backend dispatch is safe: [`SimdContext::dispatch`] only calls a
+//! trampoline after its CPU features have been checked by a constructor.
+//!
+//! Checked `load_*` and `store_*` methods take slices and panic if the slice is
+//! shorter than the backend's lane count. The corresponding unchecked methods
+//! (`load_unchecked_*`, `store_unchecked_*`, their masked variants, and the
+//! raw-pointer forms) are `unsafe`; their `# Safety` sections specify the
+//! required slice length, pointer validity, and alignment.
+//!
+//! # Portability
+//!
+//! Floating-point results are not guaranteed to be bit-identical across
+//! backends. `mul_add_*` can be fused on FMA-capable targets and unfused
+//! elsewhere, and reductions may sum or compare lanes in a different order.
+//! Validate numerical code with tolerances instead of exact equality.
+//!
+//! # MSRV
+//!
+//! Rust 1.89 or newer (edition 2024).
+
 #![no_std]
 #![allow(non_camel_case_types, non_upper_case_globals)]
 
